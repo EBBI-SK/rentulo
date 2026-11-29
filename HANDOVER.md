@@ -1,8 +1,12 @@
 # Rentulo – HANDOVER
 
-**Aktuálna technická a prevádzková odovzdávacia dokumentácia | stav aktualizovaný 28. 11. 2026.** Tento dokument nahrádza zastaraný októbrový snapshot. Dátum sa vzťahuje na nižšie uvedené doložené stavy; nie je tvrdením, že všetky externé služby boli práve teraz opätovne testované.
+**Aktuálna technická a prevádzková odovzdávacia dokumentácia | stav aktualizovaný 29. 11. 2026.** Tento dokument nahrádza zastaraný októbrový snapshot. Dátum sa vzťahuje na nižšie uvedené doložené stavy; nie je tvrdením, že všetky externé služby boli práve teraz opätovne testované.
 
 **Pravidlo interpretácie:** **NASADENÉ** = zmena bola skutočne aplikovaná na uvedenom prostredí; **OVERENÉ** = existuje zaznamenaný test konkrétneho správania; **ČAKÁ** = ešte neprebehlo potrebné reálne overenie alebo schválenie. Automatické testy, zelené CI, úspešný Vercel deploy, SQL `Success` a skutočný platený prenájom sú rozdielne dôkazy. Starý HANDOVER (august – október) je v Git histórii a špecializovaných `docs/` runbookoch; jeho niekdajšie pokyny nie sú aktuálne.
+
+## Aktualizácia 29. 11. 2026 – oprava monitorovania rezervácií v Office Production
+
+**Oprava monitorovania 29. 11. 2026:** PR [#192](https://github.com/EBBI-SK/rentulo/pull/192), merge `5f8e1d9` do `production`, úspešné Technical checks. V existujúcej Edge Function `office-platform-stats` bol jediný riadok SQL zmenený z `ORDER BY d.start_time DESC` na `ORDER BY d.runid DESC`, čím sa využíva existujúci primárny index a vyberá posledné pridelené ID spustenia. Nameraný čas hlavného SQL dotazu klesol z 6 572,169 ms na 7,287 ms; nejde o čas celého HTTP volania. Nasadené ručne do Supabase PROD a vizuálne overené v Office Production o 11:08: web a databáza odpovedajú, crony 4/4 úspešné, notifikačný worker potvrdený, 0 otvorených hlásených problémov. Stav ostáva **Čiastočne overené**: expirácia rezervácií nie je monitorovaná a živá dostupnosť Stripe, Resend a BulkGate nie je potvrdená. Bez zmeny schémy, oprávnení, ďalších funkcií či časového limitu. Ďalšia schválená etapa: doplniť skutočné kontroly expirácie, Stripe, Resend a BulkGate v existujúcej sekcii Systém; nezačínať pred uzavretím synchronizácie tejto opravy. Lokálny VS Code ešte čaká na synchronizáciu.
 
 ## Aktualizácia 27. 11. 2026 – sprístupnenie Rentulo PROD a štatistika používateľov
 
