@@ -88,7 +88,7 @@ async function readProcesses() {
             select status, start_time, end_time
             from cron.job_run_details d
             where d.jobid = j.jobid
-            order by d.start_time desc limit 1
+            order by d.runid desc limit 1
           ) r on true
           where j.jobname in (
             'rentulo-paid-no-show-every-minute',
