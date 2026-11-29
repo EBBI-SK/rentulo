@@ -82,19 +82,30 @@ function validTimestampOrNull(value) {
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
     Number.isFinite(Date.parse(value)));
 }
+function validJob(job) {
+  return job && typeof job.present === 'boolean' &&
+    (job.active === null || typeof job.active === 'boolean') &&
+    (job.last_state === null || PROCESS_STATES.has(job.last_state)) &&
+    validTimestampOrNull(job.last_finished_at) &&
+    validTimestampOrNull(job.last_started_at) &&
+    (!job.present || typeof job.active === 'boolean');
+}
+function cleanJob(job) {
+  return {present:job.present, active:job.active, last_state:job.last_state,
+    last_started_at:job.last_started_at, last_finished_at:job.last_finished_at};
+}
+function validExpiration(expiry) {
+  return expiry && validJob(expiry.job) &&
+    validTimestampOrNull(expiry.response_at) &&
+    (expiry.response_at === null ? expiry.outcome === null :
+      ['completed', 'blocked', 'failed'].includes(expiry.outcome));
+}
 function validProcessSummary(summary) {
   if (!summary || !summary.jobs || typeof summary.jobs !== 'object' ||
       Object.keys(summary.jobs).length !== PROCESS_KEYS.length ||
-      !validTimestampOrNull(summary.worker_last_success_at)) return false;
-  return PROCESS_KEYS.every(key => {
-    const job = summary.jobs[key];
-    return job && typeof job.present === 'boolean' &&
-      (job.active === null || typeof job.active === 'boolean') &&
-      (job.last_state === null || PROCESS_STATES.has(job.last_state)) &&
-      validTimestampOrNull(job.last_finished_at) &&
-      validTimestampOrNull(job.last_started_at) &&
-      (!job.present || typeof job.active === 'boolean');
-  });
+      !validTimestampOrNull(summary.worker_last_success_at) ||
+      !validExpiration(summary.expiration)) return false;
+  return PROCESS_KEYS.every(key => validJob(summary.jobs[key]));
 }
 
 export function createStatsHandler({ getEnv, createCounter, readProcesses, now = () => new Date() }) {
@@ -126,15 +137,12 @@ export function createStatsHandler({ getEnv, createCounter, readProcesses, now =
         if (typeof readProcesses !== 'function') throw new Error('Process reader missing');
         const summary = await readProcesses();
         if (!validProcessSummary(summary)) throw new Error('Invalid process summary');
-        const jobs = Object.fromEntries(PROCESS_KEYS.map(key => {
-          const job = summary.jobs[key];
-          return [key, {present:job.present, active:job.active,
-            last_state:job.last_state, last_started_at:job.last_started_at,
-            last_finished_at:job.last_finished_at}];
-        }));
+        const jobs = Object.fromEntries(PROCESS_KEYS.map(key => [key, cleanJob(summary.jobs[key])]));
+        const expiry = summary.expiration;
         return response({ source: 'rentulo-prod', view: 'processes',
           checked_at: now().toISOString(), jobs,
-          worker: { last_success_at: summary.worker_last_success_at }
+          worker: { last_success_at: summary.worker_last_success_at },
+          expiration: { job: cleanJob(expiry.job), response_at: expiry.response_at, outcome: expiry.outcome }
         });
       } catch {
         console.error('Rentulo Office process summary unavailable');

@@ -28,7 +28,8 @@ const CRON_JOBS = {
   no_show: 'rentulo-paid-no-show-every-minute',
   notification_monitor: 'rentulo-prod-notification-monitor-5min',
   owner_transfer_retry: 'rentulo-retry-owner-transfers-every-5-minutes',
-  return_followups: 'rentulo-return-followups-every-minute'
+  return_followups: 'rentulo-return-followups-every-minute',
+  reservation_expiration: 'rentulo-expire-reservations-every-5-minutes'
 } as const;
 
 function isoTimestamp(value: unknown): string | null {
@@ -74,7 +75,9 @@ async function readProcesses() {
       // job commands or any reservation, user or payment information.
       rows = await connection`
         select p.jobname, p.active, p.last_state, p.last_started_at,
-               p.last_finished_at, worker.last_success_at as worker_last_success_at
+               p.last_finished_at, worker.last_success_at as worker_last_success_at,
+               expiry.response_at, expiry.status_code as expiration_http_status,
+               expiry.outcome as expiration_outcome
         from (
           select last_success_at
           from public.reservation_notification_worker_health
@@ -94,15 +97,29 @@ async function readProcesses() {
             'rentulo-paid-no-show-every-minute',
             'rentulo-prod-notification-monitor-5min',
             'rentulo-retry-owner-transfers-every-5-minutes',
-            'rentulo-return-followups-every-minute'
+            'rentulo-return-followups-every-minute',
+            'rentulo-expire-reservations-every-5-minutes'
           )
         ) p on true
+        left join lateral (
+          select r.created as response_at, r.status_code, marker.value as outcome
+          from net._http_response r
+          cross join lateral jsonb_each_text(
+            case when jsonb_typeof(r.headers) = 'object'
+                 then r.headers else '{}'::jsonb end
+          ) marker
+          where r.created >= now() - interval '15 minutes'
+            and lower(marker.key) = 'x-rentulo-expiration-result'
+            and marker.value in ('completed', 'blocked', 'failed')
+          order by r.created desc, r.id desc
+          limit 1
+        ) expiry on true
       `;
     } finally {
       connection.release();
     }
     phase = 'validation';
-    if (!Array.isArray(rows) || rows.length < 1 || rows.length > 4) {
+    if (!Array.isArray(rows) || rows.length < 1 || rows.length > Object.keys(CRON_JOBS).length) {
       throw new Error('Invalid process health rows');
     }
     const byName = new Map();
@@ -124,7 +141,20 @@ async function readProcesses() {
         last_started_at: isoTimestamp(item.last_started_at),
         last_finished_at: isoTimestamp(item.last_finished_at)}];
     }));
-    return {jobs, worker_last_success_at: isoTimestamp(rows[0].worker_last_success_at)};
+    // Keep the four existing job keys unchanged for deployed Office clients.
+    // The expiry job and its latest independently observed HTTP result are
+    // exposed together; no response body or raw headers leave the database.
+    const { reservation_expiration: expirationJob, ...existingJobs } = jobs;
+    const responseAt = isoTimestamp(rows[0].response_at);
+    const rawOutcome = rows[0].expiration_outcome;
+    const httpStatus = rows[0].expiration_http_status;
+    const outcome = responseAt === null ? null :
+      httpStatus === 200 && (rawOutcome === 'completed' || rawOutcome === 'blocked')
+        ? rawOutcome : 'failed';
+    return { jobs: existingJobs,
+      worker_last_success_at: isoTimestamp(rows[0].worker_last_success_at),
+      expiration: { job: expirationJob, response_at: responseAt, outcome }
+    };
   } catch (error) {
     // Log a safe diagnostic category, not SQL, credentials, connection strings,
     // DB errors or user data. The caller still receives only {error:'unavailable'}.

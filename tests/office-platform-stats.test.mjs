@@ -136,7 +136,9 @@ const healthyJobs = Object.fromEntries(['no_show', 'notification_monitor',
   }]));
 function sampleProcessSummary() {
   return {jobs: structuredClone(healthyJobs),
-    worker_last_success_at:'2026-11-18T10:59:04.000Z'};
+    worker_last_success_at:'2026-11-18T10:59:04.000Z',
+    expiration: {job: structuredClone(healthyJobs.notification_monitor),
+      response_at:'2026-11-18T10:59:03.000Z',outcome:'completed'}};
 }
 
 test('process view returns only whitelisted cron summaries and real worker pulse',async()=>{
@@ -146,7 +148,8 @@ test('process view returns only whitelisted cron summaries and real worker pulse
   assert.equal(res.status,200);
   assert.deepEqual(await res.json(),{source:'rentulo-prod',view:'processes',
     checked_at:'2026-11-18T11:00:00.000Z',jobs:healthyJobs,
-    worker:{last_success_at:'2026-11-18T10:59:04.000Z'}});
+    worker:{last_success_at:'2026-11-18T10:59:04.000Z'},
+    expiration:sampleProcessSummary().expiration});
   assert.equal(reads,1);
   assert.equal(fx.initialized(),0);
   assert.equal(fx.calls.length,0);
@@ -259,4 +262,39 @@ test('process failures log only safe phase, code and duration',()=>{
   assert.match(source,/Rentulo Office process read failed/);
   assert.match(source,/phase, code, elapsed_ms:/);
   assert.doesNotMatch(source,/console\.error\([^;]*(?:dbUrl|error\.message)/);
+});
+
+test('expiration summary exposes only the cron and actual tagged HTTP result',async()=>{
+  for(const [response_at,outcome] of [[null,null],['2026-11-18T10:59:03.000Z','blocked'],['2026-11-18T10:59:03.000Z','failed']]){
+    const summary=sampleProcessSummary();
+    summary.expiration={...summary.expiration,response_at,outcome,raw_headers:'private',raw_body:'private'};
+    const fx=fixture({readProcesses:async()=>summary});
+    const res=await fx.handler(fx.request('?view=processes'));
+    assert.equal(res.status,200);
+    const data=await res.json();
+    assert.deepEqual(Object.keys(data.expiration).sort(),['job','outcome','response_at']);
+    assert.equal(data.expiration.outcome,outcome);
+    assert.equal(data.expiration.response_at,response_at);
+    assert.equal(Object.keys(data.jobs).length,4);
+  }
+  for(const invalid of [{response_at:null,outcome:'completed'},
+      {response_at:'bad',outcome:'completed'},
+      {response_at:'2026-11-18T10:59:03.000Z',outcome:'unknown'}]){
+    const summary=sampleProcessSummary();
+    Object.assign(summary.expiration,invalid);
+    const fx=fixture({readProcesses:async()=>summary});
+    assert.equal((await fx.handler(fx.request('?view=processes'))).status,503);
+  }
+});
+
+test('expiry monitoring reads existing pg_net results and never calls the expiration worker',()=>{
+  const worker=readFileSync(new URL('../supabase/functions/expire-reservations/index.ts',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../supabase/functions/office-platform-stats/index.ts',import.meta.url),'utf8');
+  assert.match(worker,/headers\["x-rentulo-expiration-result"\] = outcome/);
+  assert.match(worker,/summary\.blocked > 0 \? "blocked" : "completed"/);
+  assert.match(source,/from net\._http_response r/);
+  assert.match(source,/lower\(marker\.key\) = 'x-rentulo-expiration-result'/);
+  assert.match(source,/interval '15 minutes'/);
+  assert.match(source,/order by d\.runid desc limit 1/);
+  assert.doesNotMatch(source,/net\.http_post\(/);
 });
