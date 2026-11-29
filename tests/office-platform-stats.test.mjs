@@ -238,3 +238,25 @@ test('profile aggregate uses only active profiles and the existing created_at da
  assert.match(source,/if \(table === 'profiles'\) query = query\.eq\('account_status', 'active'\)/);
  assert.match(source,/if \(start && end\) query = query\.gte\('created_at', start\)\.lt\('created_at', end\)/);
 });
+
+// Regression check for the production monitoring bottleneck. A warm Edge
+// Function must not open and close a fresh database connection twice per call.
+test('process monitoring reuses a bounded connection and reads one safe snapshot',()=>{
+  const source=readFileSync(new URL('../supabase/functions/office-platform-stats/index.ts',import.meta.url),'utf8');
+  const processSource=source.split('async function readProcesses() {')[1].split('runtime.serve(')[0];
+  assert.match(source,/let processDbPromise: Promise<any> \| null = null/);
+  assert.match(source,/max: 1, prepare: false, connect_timeout: 3/);
+  assert.match(processSource,/const connection = await db\.reserve\(\)/);
+  assert.match(processSource,/connection\.release\(\)/);
+  assert.equal((processSource.match(/await connection`/g)||[]).length,1);
+  assert.match(processSource,/from cron\.job j/);
+  assert.match(processSource,/from public\.reservation_notification_worker_health/);
+  assert.doesNotMatch(processSource,/cron\.job\.command|select \*/i);
+});
+
+test('process failures log only safe phase, code and duration',()=>{
+  const source=readFileSync(new URL('../supabase/functions/office-platform-stats/index.ts',import.meta.url),'utf8');
+  assert.match(source,/Rentulo Office process read failed/);
+  assert.match(source,/phase, code, elapsed_ms:/);
+  assert.doesNotMatch(source,/console\.error\([^;]*(?:dbUrl|error\.message)/);
+});
