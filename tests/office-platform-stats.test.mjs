@@ -3,15 +3,16 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
   PROD_SUPABASE_URL, createStatsHandler, pragueDayWindow, pragueToday,
-  secretMatches, validDay, checkStripeLive
+  secretMatches, validDay, checkStripeLive, checkResendStatus, checkBulkGateCredit
 } from '../supabase/functions/office-platform-stats/core.mjs';
 
 const token = 'a'.repeat(64);
-function fixture({secret=token,dbUrl=PROD_SUPABASE_URL,fail=null,counts=[42,2,30,2,11,1],clock='2026-11-18T11:00:00Z',readProcesses,stripeSecret,stripeFetch}={}) {
+function fixture({secret=token,dbUrl=PROD_SUPABASE_URL,fail=null,counts=[42,2,30,2,11,1],clock='2026-11-18T11:00:00Z',readProcesses,stripeSecret,stripeFetch,
+  readRecentEmail,notificationFetch=async()=>new Response('{}'),notificationEnv={}}={}) {
   const calls=[];
   let initialized=0;
-  const getEnv=name=>({RENTULO_OFFICE_STATS_SECRET:secret,SUPABASE_URL:dbUrl,STRIPE_SECRET_KEY:stripeSecret})[name];
-  const handler=createStatsHandler({getEnv,readProcesses,stripeFetch,now:()=>new Date(clock),createCounter:()=>{
+  const getEnv=name=>({...notificationEnv,RENTULO_OFFICE_STATS_SECRET:secret,SUPABASE_URL:dbUrl,STRIPE_SECRET_KEY:stripeSecret})[name];
+  const handler=createStatsHandler({getEnv,readProcesses,stripeFetch,readRecentEmail,notificationFetch,now:()=>new Date(clock),createCounter:()=>{
     initialized++;
     return async (table,start,end)=>{
       calls.push({table,start,end});
@@ -149,7 +150,8 @@ test('process view returns only whitelisted cron summaries and real worker pulse
   assert.deepEqual(await res.json(),{source:'rentulo-prod',view:'processes',
     checked_at:'2026-11-18T11:00:00.000Z',jobs:healthyJobs,
     worker:{last_success_at:'2026-11-18T10:59:04.000Z'},
-    expiration:sampleProcessSummary().expiration,stripe:'unverified'});
+    expiration:sampleProcessSummary().expiration,stripe:'unverified',
+    notifications:{resend:'unverified',email:'unverified',bulkgate:'pending'}});
   assert.equal(reads,1);
   assert.equal(fx.initialized(),0);
   assert.equal(fx.calls.length,0);
@@ -322,7 +324,7 @@ test('Stripe LIVE probe is read-only and exposes only a fixed status',async()=>{
   assert.equal(opts.headers['Stripe-Account'],undefined);
   assert.equal(opts.body,undefined);
   assert.ok(opts.signal instanceof AbortSignal);
-  assert.doesNotMatch(JSON.stringify(data),/123456|do-not-return|sk_live_|available|pending|currency/);
+  assert.doesNotMatch(JSON.stringify(data),/123456|do-not-return|sk_live_|"available":|"pending":|"currency":/);
 });
 
 test('missing or TEST credentials and invalid Stripe replies cannot be green',async()=>{
@@ -365,4 +367,105 @@ test('Stripe is never called for daily statistics, invalid requests or TEST',asy
   const other=fixture({...options,dbUrl:'https://vspposovhdgvbeukoivh.supabase.co'});
   assert.equal((await other.handler(other.request('?view=processes'))).status,503);
   assert.equal(called,0);
+});
+
+test('Resend public status probe has no account credentials and fails closed on unknown status',async()=>{
+  for(const [status,body,expected] of [
+    [200,{status:{indicator:'none'},private:'ignore'},'ok'],
+    [200,{status:{indicator:'minor'}},'attention'],
+    [200,{status:{indicator:'major'}},'attention'],
+    [200,{status:{indicator:'critical'}},'attention'],
+    [200,{status:{indicator:'maintenance'}},'attention'],
+    [200,{status:{indicator:'unknown'}},'unverified'],
+    [200,{},'unverified'],[503,{},'unverified']
+  ]){
+    const fetcher=async(url,opts)=>{
+      assert.equal(url,'https://resend-status.com/api/v2/summary.json');
+      assert.equal(opts.method,'GET');assert.equal(opts.redirect,'error');
+      assert.deepEqual(opts.headers,{Accept:'application/json'});
+      assert.equal(opts.body,undefined);
+      assert.ok(opts.signal instanceof AbortSignal);
+      return new Response(JSON.stringify(body),{status});
+    };
+    assert.equal(await checkResendStatus(fetcher),expected);
+  }
+  assert.equal(await checkResendStatus(async()=>{throw Error('network');}),'unverified');
+  assert.equal(await checkResendStatus(async()=>new Response('not json')),'unverified');
+});
+
+test('BulkGate checks only credit and never enables or sends PROD SMS',async()=>{
+  const config={BULKGATE_APPLICATION_ID:'123',BULKGATE_APPLICATION_TOKEN:'mock-secret-token'};
+  const getEnv=env=>name=>env[name];
+  let calls=0;
+  const fetcher=(credit,status=200)=>async(url,opts)=>{
+    calls++;
+    assert.equal(url,'https://portal.bulkgate.com/api/1.0/simple/info');
+    assert.equal(opts.method,'POST');assert.equal(opts.redirect,'error');
+    assert.ok(opts.signal instanceof AbortSignal);
+    assert.deepEqual(JSON.parse(opts.body),{application_id:123,application_token:'mock-secret-token'});
+    return new Response(JSON.stringify({data:{credit,currency:'credits',wallet:'private'}}),{status});
+  };
+  assert.equal(await checkBulkGateCredit(getEnv({}),fetcher(1)),'pending');
+  assert.equal(await checkBulkGateCredit(getEnv({BULKGATE_APPLICATION_ID:'123'}),fetcher(1)),'unverified');
+  assert.equal(await checkBulkGateCredit(getEnv({...config,SMS_SEND_MODE:'live'}),fetcher(1)),'attention');
+  assert.equal(await checkBulkGateCredit(getEnv({...config,SMS_SEND_MODE:'invalid'}),fetcher(1)),'attention');
+  assert.equal(calls,0);
+  assert.equal(await checkBulkGateCredit(getEnv(config),fetcher(1)),'credit_ok');
+  assert.equal(await checkBulkGateCredit(getEnv(config),fetcher(0)),'no_credit');
+  assert.equal(await checkBulkGateCredit(getEnv(config),fetcher(-1)),'no_credit');
+  assert.equal(await checkBulkGateCredit(getEnv(config),fetcher('5')),'unverified');
+  assert.equal(await checkBulkGateCredit(getEnv(config),fetcher(1,401)),'unverified');
+  assert.equal(await checkBulkGateCredit(getEnv(config),async()=>{throw Error('timeout');}),'unverified');
+  assert.equal(await checkBulkGateCredit(getEnv(config),async()=>new Response(JSON.stringify({error:'authentication_failed',code:401}))), 'unverified');
+});
+
+test('notification evidence is independent, bounded to the process view and contains only fixed states',async()=>{
+  let calls=0;
+  const notificationFetch=async(url)=>{
+    calls++;
+    return new Response(JSON.stringify(url.includes('resend-status')?
+      {status:{indicator:'none'},private:'private-status'}:
+      {data:{credit:123456,currency:'credits',wallet:'private-wallet'}}));
+  };
+  let emailReads=0;
+  const opts={readProcesses:async()=>sampleProcessSummary(),notificationFetch,
+    notificationEnv:{BULKGATE_APPLICATION_ID:'123',BULKGATE_APPLICATION_TOKEN:'mock-secret-token'},
+    readRecentEmail:async(current)=>{emailReads++;assert.equal(current.toISOString(),'2026-11-18T11:00:00.000Z');return true;}};
+  const fx=fixture(opts);
+  assert.equal((await fx.handler(fx.request())).status,200);
+  assert.equal((await fx.handler(fx.request('?view=processes','b'.repeat(64)))).status,401);
+  assert.equal((await fx.handler(fx.request('?view=processes',token,'POST'))).status,405);
+  assert.equal((await fx.handler(fx.request('?view=processes&day=2026-11-18'))).status,400);
+  const other=fixture({...opts,dbUrl:'https://vspposovhdgvbeukoivh.supabase.co'});
+  assert.equal((await other.handler(other.request('?view=processes'))).status,503);
+  assert.equal(calls,0);assert.equal(emailReads,0);
+  const res=await fx.handler(fx.request('?view=processes'));
+  assert.equal(res.status,200);
+  const data=await res.json();
+  assert.deepEqual(data.notifications,{resend:'ok',email:'recent',bulkgate:'credit_ok'});
+  assert.equal(calls,2);assert.equal(emailReads,1);
+  assert.doesNotMatch(JSON.stringify(data),/123456|private-status|private-wallet|mock-secret-token/);
+  for(const [readRecentEmail,expected] of [[async()=>false,'none'],[async()=>{throw Error('private db');},'unverified']]){
+    const f=fixture({...opts,readRecentEmail,notificationFetch:async()=>{throw Error('network');}});
+    const reply=await f.handler(f.request('?view=processes'));
+    assert.equal(reply.status,200);
+    const value=await reply.json();
+    assert.equal(value.jobs.no_show.last_state,'succeeded');
+    assert.equal(value.notifications.email,expected);
+    assert.equal(value.notifications.resend,'unverified');
+    assert.equal(value.notifications.bulkgate,'unverified');
+    assert.doesNotMatch(JSON.stringify(value),/private db/);
+  }
+});
+
+test('email monitoring reads only recent accepted-message evidence and never calls sending workers',()=>{
+  const source=readFileSync(new URL('../supabase/functions/office-platform-stats/index.ts',import.meta.url),'utf8');
+  const read=source.split('async function readRecentEmail(current: Date)')[1].split('runtime.serve(')[0];
+  assert.match(read,/from\('reservation_email_deliveries'\)/);
+  assert.match(read,/head: true, count: 'exact'/);
+  assert.match(read,/\.eq\('status', 'sent'\)\.not\('provider_message_id', 'is', null\)/);
+  assert.match(read,/24 \* 60 \* 60_000/);
+  assert.match(read,/\.gte\('sent_at', start\)\.lte\('sent_at', current\.toISOString\(\)\)/);
+  assert.match(read,/AbortSignal\.timeout\(3000\)/);
+  assert.doesNotMatch(read,/\.insert\(|\.update\(|\.delete\(|\.rpc\(|send-reservation-email/);
 });

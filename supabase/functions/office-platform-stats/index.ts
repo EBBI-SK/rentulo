@@ -168,8 +168,31 @@ async function readProcesses() {
   }
 }
 
+// Independent, bounded aggregate read. Failure must not hide cron/Stripe
+// evidence. Only a boolean leaves this reader; no addresses or message IDs.
+async function readRecentEmail(current: Date): Promise<boolean> {
+  const key = readDatabaseKey();
+  if (!key || env('SUPABASE_URL') !== PROD_SUPABASE_URL) {
+    throw new Error('Production email evidence unavailable');
+  }
+  const db = createClient(PROD_SUPABASE_URL, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+  });
+  const start = new Date(current.getTime() - 24 * 60 * 60_000).toISOString();
+  const { count, error } = await db.from('reservation_email_deliveries')
+    .select('id', { head: true, count: 'exact' })
+    .eq('status', 'sent').not('provider_message_id', 'is', null)
+    .neq('provider_message_id', '')
+    .gte('sent_at', start).lte('sent_at', current.toISOString())
+    .abortSignal(AbortSignal.timeout(3000));
+  if (error || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
+    throw new Error('Production email evidence unavailable');
+  }
+  return count > 0;
+}
+
 runtime.serve(createStatsHandler({
-  readProcesses,
+  readProcesses, readRecentEmail,
   getEnv: env,
   createCounter() {
     const key = readDatabaseKey();
