@@ -32,10 +32,14 @@ type StripeSession = {
   payment_intent?: string | { id?: string } | null;
 };
 type Outcome = "expired" | "blocked" | "changed";
-function json(value: unknown, status = 200) {
-  return new Response(JSON.stringify(value), {
-    status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-  });
+// Tag only authorized processing responses for the existing pg_net monitoring.
+// The response body, authorization and reservation workflow remain unchanged.
+function json(value: unknown, status = 200, outcome?: "completed" | "blocked" | "failed") {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json", "Cache-Control": "no-store",
+  };
+  if (outcome) headers["x-rentulo-expiration-result"] = outcome;
+  return new Response(JSON.stringify(value), { status, headers });
 }
 
 async function stripeRequest(
@@ -125,9 +129,9 @@ runtime.serve(async (request: Request) => {
     reminders = await admin.rpc("queue_expiry_reminders", { p_limit: 40 })
       .abortSignal(AbortSignal.timeout(DB_TIMEOUT));
   } catch {
-    return json({ error: "Reminder queue unavailable" }, 500);
+    return json({ error: "Reminder queue unavailable" }, 500, "failed");
   }
-  if (reminders.error) return json({ error: "Reminder queue unavailable" }, 500);
+  if (reminders.error) return json({ error: "Reminder queue unavailable" }, 500, "failed");
   summary.reminders = Number(reminders.data) || 0;
 
   let due;
@@ -135,9 +139,9 @@ runtime.serve(async (request: Request) => {
     due = await admin.rpc("list_due_reservation_expirations", { p_limit: BATCH_SIZE })
       .abortSignal(AbortSignal.timeout(DB_TIMEOUT));
   } catch {
-    return json({ error: "Expiration queue unavailable" }, 500);
+    return json({ error: "Expiration queue unavailable" }, 500, "failed");
   }
-  if (due.error || !Array.isArray(due.data)) return json({ error: "Expiration queue unavailable" }, 500);
+  if (due.error || !Array.isArray(due.data)) return json({ error: "Expiration queue unavailable" }, 500, "failed");
 
   async function block(id: string, reason: string): Promise<Outcome> {
     console.error("expire-reservations: manual review", id, reason);
@@ -214,5 +218,5 @@ runtime.serve(async (request: Request) => {
     }
   }
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, pending.length) }, () => drain()));
-  return json({ ok: true, ...summary });
+  return json({ ok: true, ...summary }, 200, summary.blocked > 0 ? "blocked" : "completed");
 });
