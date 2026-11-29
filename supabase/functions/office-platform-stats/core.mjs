@@ -130,8 +130,75 @@ export async function checkStripeLive(secret, fetcher = globalThis.fetch) {
   }
 }
 
-export function createStatsHandler({ getEnv, createCounter, readProcesses,
-  stripeFetch = globalThis.fetch, now = () => new Date() }) {
+// Public provider-reported status, not a test of our account or sending key.
+// Do not send the Resend key to the status page, or widen its permissions.
+export async function checkResendStatus(fetcher = globalThis.fetch) {
+  try {
+    const reply = await fetcher('https://resend-status.com/api/v2/summary.json', {
+      method: 'GET', redirect: 'error', cache: 'no-store',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(3000)
+    });
+    if (reply.status !== 200) {
+      try { await reply.body?.cancel?.(); } catch { /* No provider payload is exposed. */ }
+      return 'unverified';
+    }
+    const value = await reply.json();
+    const indicator = value?.status?.indicator;
+    if (['minor','major','critical','maintenance'].includes(indicator)) return 'attention';
+    return indicator === 'none' ? 'ok' : 'unverified';
+  } catch {
+    return 'unverified';
+  }
+}
+
+// Only evidence of a recent provider acceptance, never inbox delivery or a
+// new message. No recent mail on a quiet day is not an incident.
+async function checkRecentEmail(readRecentEmail, current) {
+  try {
+    if (typeof readRecentEmail !== 'function') return 'unverified';
+    const recent = await readRecentEmail(current);
+    return recent === true ? 'recent' : recent === false ? 'none' : 'unverified';
+  } catch {
+    return 'unverified';
+  }
+}
+
+// The existing production worker deliberately prohibits LIVE SMS. Until a
+// separately approved activation, a positive wallet balance is not readiness.
+// POST /simple/info reads credit only; never use the transactional endpoint.
+export async function checkBulkGateCredit(getEnv, fetcher = globalThis.fetch) {
+  const mode = (getEnv('SMS_SEND_MODE') || 'disabled').trim();
+  if (!['disabled','dry_run'].includes(mode)) return 'attention';
+  const rawId = getEnv('BULKGATE_APPLICATION_ID') || '';
+  const token = getEnv('BULKGATE_APPLICATION_TOKEN') || '';
+  if (!rawId && !token) return 'pending';
+  const id = Number(rawId);
+  if (!Number.isSafeInteger(id) || id <= 0 || token.length < 10) return 'unverified';
+  try {
+    const reply = await fetcher('https://portal.bulkgate.com/api/1.0/simple/info', {
+      method: 'POST', redirect: 'error', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({application_id: id, application_token: token}),
+      signal: AbortSignal.timeout(3000)
+    });
+    if (reply.status !== 200) {
+      try { await reply.body?.cancel?.(); } catch { /* No provider payload is exposed. */ }
+      return 'unverified';
+    }
+    const value = await reply.json();
+    const credit = value?.data?.credit;
+    if (value?.error || typeof credit !== 'number' || !Number.isFinite(credit) ||
+        typeof value.data.currency !== 'string' || !value.data.currency.trim()) return 'unverified';
+    return credit > 0 ? 'credit_ok' : 'no_credit';
+  } catch {
+    return 'unverified';
+  }
+}
+
+export function createStatsHandler({ getEnv, createCounter, readProcesses, readRecentEmail,
+  stripeFetch = globalThis.fetch, notificationFetch = globalThis.fetch,
+  now = () => new Date() }) {
   return async function statsHandler(request) {
     if (request.method !== 'GET') {
       return response({ error: 'method_not_allowed' }, 405, { allow: 'GET' });
@@ -160,9 +227,12 @@ export function createStatsHandler({ getEnv, createCounter, readProcesses,
         if (typeof readProcesses !== 'function') throw new Error('Process reader missing');
         // Parallel probes preserve the existing Office request time budget.
         // This runs only after the method, secret, PROD URL and view checks.
-        const [summary, stripe] = await Promise.all([
+        const [summary, stripe, resend, email, bulkgate] = await Promise.all([
           readProcesses(),
-          checkStripeLive(getEnv('STRIPE_SECRET_KEY'), stripeFetch)
+          checkStripeLive(getEnv('STRIPE_SECRET_KEY'), stripeFetch),
+          checkResendStatus(notificationFetch),
+          checkRecentEmail(readRecentEmail, now()),
+          checkBulkGateCredit(getEnv, notificationFetch)
         ]);
         if (!validProcessSummary(summary)) throw new Error('Invalid process summary');
         const jobs = Object.fromEntries(PROCESS_KEYS.map(key => [key, cleanJob(summary.jobs[key])]));
@@ -171,7 +241,7 @@ export function createStatsHandler({ getEnv, createCounter, readProcesses,
           checked_at: now().toISOString(), jobs,
           worker: { last_success_at: summary.worker_last_success_at },
           expiration: { job: cleanJob(expiry.job), response_at: expiry.response_at, outcome: expiry.outcome },
-          stripe
+          stripe, notifications: {resend, email, bulkgate}
         });
       } catch {
         console.error('Rentulo Office process summary unavailable');
