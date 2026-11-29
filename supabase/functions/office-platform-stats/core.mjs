@@ -108,7 +108,30 @@ function validProcessSummary(summary) {
   return PROCESS_KEYS.every(key => validJob(summary.jobs[key]));
 }
 
-export function createStatsHandler({ getEnv, createCounter, readProcesses, now = () => new Date() }) {
+// Verify the existing PROD Stripe credential with one bounded, read-only
+// request. Never return the balance, provider response, credential or error.
+export async function checkStripeLive(secret, fetcher = globalThis.fetch) {
+  if (typeof secret !== 'string' || !secret) return 'unverified';
+  if (!/^(sk|rk)_live_/.test(secret)) return 'attention';
+  try {
+    const reply = await fetcher('https://api.stripe.com/v1/balance', {
+      method: 'GET', redirect: 'error', cache: 'no-store',
+      headers: { Authorization: `Bearer ${secret}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(3000)
+    });
+    if (reply.status !== 200) {
+      try { await reply.body?.cancel?.(); } catch { /* Do not inspect provider errors. */ }
+      return 'attention';
+    }
+    const value = await reply.json();
+    return value?.object === 'balance' && value.livemode === true ? 'ok' : 'attention';
+  } catch {
+    return 'attention';
+  }
+}
+
+export function createStatsHandler({ getEnv, createCounter, readProcesses,
+  stripeFetch = globalThis.fetch, now = () => new Date() }) {
   return async function statsHandler(request) {
     if (request.method !== 'GET') {
       return response({ error: 'method_not_allowed' }, 405, { allow: 'GET' });
@@ -135,14 +158,20 @@ export function createStatsHandler({ getEnv, createCounter, readProcesses, now =
       }
       try {
         if (typeof readProcesses !== 'function') throw new Error('Process reader missing');
-        const summary = await readProcesses();
+        // Parallel probes preserve the existing Office request time budget.
+        // This runs only after the method, secret, PROD URL and view checks.
+        const [summary, stripe] = await Promise.all([
+          readProcesses(),
+          checkStripeLive(getEnv('STRIPE_SECRET_KEY'), stripeFetch)
+        ]);
         if (!validProcessSummary(summary)) throw new Error('Invalid process summary');
         const jobs = Object.fromEntries(PROCESS_KEYS.map(key => [key, cleanJob(summary.jobs[key])]));
         const expiry = summary.expiration;
         return response({ source: 'rentulo-prod', view: 'processes',
           checked_at: now().toISOString(), jobs,
           worker: { last_success_at: summary.worker_last_success_at },
-          expiration: { job: cleanJob(expiry.job), response_at: expiry.response_at, outcome: expiry.outcome }
+          expiration: { job: cleanJob(expiry.job), response_at: expiry.response_at, outcome: expiry.outcome },
+          stripe
         });
       } catch {
         console.error('Rentulo Office process summary unavailable');

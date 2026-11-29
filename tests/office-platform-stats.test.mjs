@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
   PROD_SUPABASE_URL, createStatsHandler, pragueDayWindow, pragueToday,
-  secretMatches, validDay
+  secretMatches, validDay, checkStripeLive
 } from '../supabase/functions/office-platform-stats/core.mjs';
 
 const token = 'a'.repeat(64);
-function fixture({secret=token,dbUrl=PROD_SUPABASE_URL,fail=null,counts=[42,2,30,2,11,1],clock='2026-11-18T11:00:00Z',readProcesses}={}) {
+function fixture({secret=token,dbUrl=PROD_SUPABASE_URL,fail=null,counts=[42,2,30,2,11,1],clock='2026-11-18T11:00:00Z',readProcesses,stripeSecret,stripeFetch}={}) {
   const calls=[];
   let initialized=0;
-  const getEnv=name=>({RENTULO_OFFICE_STATS_SECRET:secret,SUPABASE_URL:dbUrl})[name];
-  const handler=createStatsHandler({getEnv,readProcesses,now:()=>new Date(clock),createCounter:()=>{
+  const getEnv=name=>({RENTULO_OFFICE_STATS_SECRET:secret,SUPABASE_URL:dbUrl,STRIPE_SECRET_KEY:stripeSecret})[name];
+  const handler=createStatsHandler({getEnv,readProcesses,stripeFetch,now:()=>new Date(clock),createCounter:()=>{
     initialized++;
     return async (table,start,end)=>{
       calls.push({table,start,end});
@@ -149,7 +149,7 @@ test('process view returns only whitelisted cron summaries and real worker pulse
   assert.deepEqual(await res.json(),{source:'rentulo-prod',view:'processes',
     checked_at:'2026-11-18T11:00:00.000Z',jobs:healthyJobs,
     worker:{last_success_at:'2026-11-18T10:59:04.000Z'},
-    expiration:sampleProcessSummary().expiration});
+    expiration:sampleProcessSummary().expiration,stripe:'unverified'});
   assert.equal(reads,1);
   assert.equal(fx.initialized(),0);
   assert.equal(fx.calls.length,0);
@@ -297,4 +297,72 @@ test('expiry monitoring reads existing pg_net results and never calls the expira
   assert.match(source,/interval '15 minutes'/);
   assert.match(source,/order by d\.runid desc limit 1/);
   assert.doesNotMatch(source,/net\.http_post\(/);
+});
+
+test('Stripe LIVE probe is read-only and exposes only a fixed status',async()=>{
+  const mockKey='sk_live_mock_for_unit_test';
+  const calls=[];
+  const fetcher=async(url,options)=>{
+    calls.push({url,options});
+    return new Response(JSON.stringify({object:'balance',livemode:true,
+      available:[{amount:123456,currency:'czk'}],pending:[],private:'do-not-return'}),{status:200});
+  };
+  const fx=fixture({readProcesses:async()=>sampleProcessSummary(),stripeSecret:mockKey,stripeFetch:fetcher});
+  const response=await fx.handler(fx.request('?view=processes'));
+  assert.equal(response.status,200);
+  const data=await response.json();
+  assert.equal(data.stripe,'ok');
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].url,'https://api.stripe.com/v1/balance');
+  const opts=calls[0].options;
+  assert.equal(opts.method,'GET');
+  assert.equal(opts.redirect,'error');
+  assert.equal(opts.cache,'no-store');
+  assert.equal(opts.headers.Authorization,'Bearer '+mockKey);
+  assert.equal(opts.headers['Stripe-Account'],undefined);
+  assert.equal(opts.body,undefined);
+  assert.ok(opts.signal instanceof AbortSignal);
+  assert.doesNotMatch(JSON.stringify(data),/123456|do-not-return|sk_live_|available|pending|currency/);
+});
+
+test('missing or TEST credentials and invalid Stripe replies cannot be green',async()=>{
+  let called=0;
+  const success=async()=>{called++;return new Response(JSON.stringify({object:'balance',livemode:true}));};
+  assert.equal(await checkStripeLive(undefined,success),'unverified');
+  assert.equal(await checkStripeLive('',success),'unverified');
+  assert.equal(await checkStripeLive('sk_test_mock',success),'attention');
+  assert.equal(await checkStripeLive('pk_live_mock',success),'attention');
+  assert.equal(called,0);
+  for(const [status,body] of [
+    [200,{object:'balance',livemode:false}],[200,{object:'other',livemode:true}],
+    [200,{object:'balance',livemode:'true'}],[200,null],
+    [401,{error:'private'}],[403,{}],[429,{}],[500,{}]
+  ]){
+    const fetcher=async()=>new Response(JSON.stringify(body),{status});
+    const fx=fixture({readProcesses:async()=>sampleProcessSummary(),
+      stripeSecret:'sk_live_mock',stripeFetch:fetcher});
+    const reply=await fx.handler(fx.request('?view=processes'));
+    assert.equal(reply.status,200,'Stripe failure must not hide valid cron evidence');
+    const data=await reply.json();
+    assert.equal(data.stripe,'attention');
+    assert.equal(data.jobs.no_show.last_state,'succeeded');
+    assert.doesNotMatch(JSON.stringify(data),/private/);
+  }
+  assert.equal(await checkStripeLive('sk_live_mock',async()=>new Response('not json')),'attention');
+  assert.equal(await checkStripeLive('sk_live_mock',async()=>{throw Error('network/timeout');}),'attention');
+  assert.equal(await checkStripeLive('rk_live_mock',success),'ok');
+});
+
+test('Stripe is never called for daily statistics, invalid requests or TEST',async()=>{
+  let called=0;
+  const stripeFetch=async()=>{called++;throw Error('unexpected Stripe request');};
+  const options={stripeSecret:'sk_live_mock',stripeFetch,readProcesses:async()=>sampleProcessSummary()};
+  const fx=fixture(options);
+  assert.equal((await fx.handler(fx.request())).status,200);
+  assert.equal((await fx.handler(fx.request('?view=processes','b'.repeat(64)))).status,401);
+  assert.equal((await fx.handler(fx.request('?view=processes',token,'POST'))).status,405);
+  assert.equal((await fx.handler(fx.request('?view=processes&day=2026-11-18'))).status,400);
+  const other=fixture({...options,dbUrl:'https://vspposovhdgvbeukoivh.supabase.co'});
+  assert.equal((await other.handler(other.request('?view=processes'))).status,503);
+  assert.equal(called,0);
 });
