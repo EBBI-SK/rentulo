@@ -1,10 +1,12 @@
 # Rentulo
 
-**Aktuálny technický prehľad: 28. 11. 2026.** Podrobný stav, dôkazy nasadenia, bezpečnostné hranice a zostávajúce kroky sú v [HANDOVER.md](HANDOVER.md). Staršie verzie týchto súborov (august – október 2026) sú historické snímky v Git histórii, **nie aktuálne prevádzkové pokyny**.
+**Aktuálny technický prehľad: 29. 11. 2026.** Podrobný stav, dôkazy nasadenia, bezpečnostné hranice a zostávajúce kroky sú v [HANDOVER.md](HANDOVER.md). Staršie verzie týchto súborov (august – október 2026) sú historické snímky v Git histórii, **nie aktuálne prevádzkové pokyny**.
 
 **Rentulo** je platforma na prenájom vecí medzi **súkromnými osobami v Českej republike** (V1). Prevádzkovateľ: **EBBI s. r. o.**, Slovensko. Registrácia nie je obmedzená len na českú štátnu príslušnosť, samotné prenájmy vo V1 však prebiehajú iba v ČR. Rozhranie podporuje **CZ (predvolené), SK, EN, DE a PL**. Podnikatelia/PRO a dopyty patria až do budúcej verzie.
 
 ## Stav projektu
+
+- **Oprava monitorovania 29. 11. 2026:** PR [#192](https://github.com/EBBI-SK/rentulo/pull/192), merge `5f8e1d9` do `production`, úspešné Technical checks. V existujúcej Edge Function `office-platform-stats` bol jediný riadok SQL zmenený z `ORDER BY d.start_time DESC` na `ORDER BY d.runid DESC`, čím sa využíva existujúci primárny index a vyberá posledné pridelené ID spustenia. Nameraný čas hlavného SQL dotazu klesol z 6 572,169 ms na 7,287 ms; nejde o čas celého HTTP volania. Nasadené ručne do Supabase PROD a vizuálne overené v Office Production o 11:08: web a databáza odpovedajú, crony 4/4 úspešné, notifikačný worker potvrdený, 0 otvorených hlásených problémov. Stav ostáva **Čiastočne overené**: expirácia rezervácií nie je monitorovaná a živá dostupnosť Stripe, Resend a BulkGate nie je potvrdená. Bez zmeny schémy, oprávnení, ďalších funkcií či časového limitu. Ďalšia schválená etapa: doplniť skutočné kontroly expirácie, Stripe, Resend a BulkGate v existujúcej sekcii Systém; nezačínať pred uzavretím synchronizácie tejto opravy. Lokálny VS Code ešte čaká na synchronizáciu.
 
 - **TEST:** `https://rentulo.eu`, GitHub `main`, Vercel `rentulo`, samostatný Supabase TEST a Stripe TEST. TEST zostáva oddelený a neindexovaný.
 - **PROD:** `https://rentulo.com`, GitHub `production`, Vercel `rentulo-prod`, samostatný Supabase PROD. **27. 11. 2026 bol po schválení sprístupnený prístup na produkčnú doménu pre reálny český skúšobný test bez prihlásenia do Vercelu; Preview zostalo chránené.** Podľa dohodnutého postupu `noindex` na PROD zostáva až do schváleného oficiálneho štartu, plánovaného na 1. 12. 2026. Sprístupnenie a indexovanie sú dva samostatné úkony. Výsledok kompletného českého testu zatiaľ nie je potvrdený.
@@ -72,7 +74,7 @@ npm run build
 
 ## Ďalšie dôležité dokumenty
 
-- [HANDOVER.md](HANDOVER.md) – **stav aktualizovaný 28. 11. 2026**, čo je hotové, čo ostáva, presné prevádzkové pravidlá a dôkazy.
+- [HANDOVER.md](HANDOVER.md) – **stav aktualizovaný 29. 11. 2026**, čo je hotové, čo ostáva, presné prevádzkové pravidlá a dôkazy.
 - [Nasadenie hodnotení do PROD](docs/PLATFORM_REVIEWS_V1_PROD.md) – pôvodný release runbook; kroky „pred nasadením“ sú už **historicky vykonané** 12. 11. 2026.
 - [SEO 19A–19C PROD](docs/SEO_19_PROD_RELEASE_20261110.md) – zdrojový release plán; 19D je samostatný launch krok.
 - [POHODA provízie](docs/POHODA_PROVIZIE_TEST.md) – metodika exportu a výnimky, najmä ECB a potvrdené vrátenie.
