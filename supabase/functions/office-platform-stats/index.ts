@@ -38,46 +38,76 @@ function isoTimestamp(value: unknown): string | null {
   return time.toISOString();
 }
 
-// Called only by an authenticated, valid PROD request with ?view=processes.
-// Read one bounded snapshot of pg_cron plus the EXISTING notification heartbeat.
-// Supabase automatically provides SUPABASE_DB_URL to Edge Functions; no new secret,
-// SQL migration, database table or job is required. Never read cron.job.command.
-async function readProcesses() {
-  const dbUrl = env('SUPABASE_DB_URL') || '';
-  if (!dbUrl || env('SUPABASE_URL') !== PROD_SUPABASE_URL) {
-    throw new Error('Production database connection unavailable');
+// Only the existing authenticated ?view=processes calls this reader.
+// A warm isolate reuses one short-lived Postgres pool; only one bounded,
+// read-only snapshot query is needed instead of two sequential connections.
+let processDbPromise: Promise<any> | null = null;
+async function processDatabase(dbUrl: string) {
+  if (!processDbPromise) {
+    processDbPromise = import('npm:postgres@3.4.7')
+      .then(({ default: postgres }) => postgres(dbUrl, {
+        max: 1, prepare: false, connect_timeout: 3,
+        idle_timeout: 20, max_lifetime: 60
+      }))
+      .catch(error => { processDbPromise = null; throw error; });
   }
-  const { default: postgres } = await import('npm:postgres@3.4.7');
-  const db = postgres(dbUrl, { max: 1, prepare: false, connect_timeout: 4,
-    idle_timeout: 1, max_lifetime: 60 });
+  return processDbPromise;
+}
+
+async function readProcesses() {
+  const started = Date.now();
+  let phase = 'configuration';
   try {
-    const rows = await db`
-      select j.jobname, j.active, r.status as last_state,
-             r.start_time as last_started_at, r.end_time as last_finished_at
-      from cron.job j
-      left join lateral (
-        select status, start_time, end_time
-        from cron.job_run_details d
-        where d.jobid = j.jobid
-        order by d.start_time desc limit 1
-      ) r on true
-      where j.jobname in (
-        'rentulo-paid-no-show-every-minute',
-        'rentulo-prod-notification-monitor-5min',
-        'rentulo-retry-owner-transfers-every-5-minutes',
-        'rentulo-return-followups-every-minute'
-      )
-    `;
-    const pulses = await db`
-      select last_success_at
-      from public.reservation_notification_worker_health
-      where singleton = true limit 1
-    `;
-    if (!Array.isArray(rows) || rows.length > 4 || !Array.isArray(pulses) || pulses.length !== 1) {
+    const dbUrl = env('SUPABASE_DB_URL') || '';
+    if (!dbUrl || env('SUPABASE_URL') !== PROD_SUPABASE_URL) {
+      throw new Error('Production database connection unavailable');
+    }
+    phase = 'driver';
+    const db = await processDatabase(dbUrl);
+    phase = 'connect';
+    const connection = await db.reserve();
+    let rows;
+    try {
+      phase = 'snapshot';
+      // Starting from the existing singleton worker heartbeat ensures that
+      // it exists, even if a cron job is temporarily missing. Do not select
+      // job commands or any reservation, user or payment information.
+      rows = await connection`
+        select p.jobname, p.active, p.last_state, p.last_started_at,
+               p.last_finished_at, worker.last_success_at as worker_last_success_at
+        from (
+          select last_success_at
+          from public.reservation_notification_worker_health
+          where singleton = true limit 1
+        ) worker
+        left join lateral (
+          select j.jobname, j.active, r.status as last_state,
+                 r.start_time as last_started_at, r.end_time as last_finished_at
+          from cron.job j
+          left join lateral (
+            select status, start_time, end_time
+            from cron.job_run_details d
+            where d.jobid = j.jobid
+            order by d.start_time desc limit 1
+          ) r on true
+          where j.jobname in (
+            'rentulo-paid-no-show-every-minute',
+            'rentulo-prod-notification-monitor-5min',
+            'rentulo-retry-owner-transfers-every-5-minutes',
+            'rentulo-return-followups-every-minute'
+          )
+        ) p on true
+      `;
+    } finally {
+      connection.release();
+    }
+    phase = 'validation';
+    if (!Array.isArray(rows) || rows.length < 1 || rows.length > 4) {
       throw new Error('Invalid process health rows');
     }
     const byName = new Map();
     for (const row of rows) {
+      if (row.jobname === null) continue; // Missing jobs remain explicitly absent.
       if (!Object.values(CRON_JOBS).includes(row.jobname) || byName.has(row.jobname)) {
         throw new Error('Unexpected process name');
       }
@@ -94,9 +124,17 @@ async function readProcesses() {
         last_started_at: isoTimestamp(item.last_started_at),
         last_finished_at: isoTimestamp(item.last_finished_at)}];
     }));
-    return {jobs, worker_last_success_at: isoTimestamp(pulses[0].last_success_at)};
-  } finally {
-    await db.end({timeout: 1});
+    return {jobs, worker_last_success_at: isoTimestamp(rows[0].worker_last_success_at)};
+  } catch (error) {
+    // Log a safe diagnostic category, not SQL, credentials, connection strings,
+    // DB errors or user data. The caller still receives only {error:'unavailable'}.
+    const rawCode = (error && typeof error === 'object' && 'code' in error) ?
+      String(error.code) : '';
+    const code = /^[A-Z0-9_]{2,20}$/.test(rawCode) ? rawCode : 'unknown';
+    console.error('Rentulo Office process read failed', {
+      phase, code, elapsed_ms: Date.now() - started
+    });
+    throw error;
   }
 }
 
