@@ -192,7 +192,7 @@ export async function checkBulkGateCredit(getEnv, fetcher = globalThis.fetch) {
     const credit = value?.data?.credit;
     if (value?.error || typeof credit !== 'number' || !Number.isFinite(credit) ||
         typeof value.data.currency !== 'string' || !value.data.currency.trim()) return unavailable;
-    return credit > 0 ? 'credit_ok' : live ? 'attention' : 'no_credit';
+    return credit > 0 ? (live ? 'credit_ok_live' : 'credit_ok') : live ? 'attention' : 'no_credit';
   } catch {
     return unavailable;
   }

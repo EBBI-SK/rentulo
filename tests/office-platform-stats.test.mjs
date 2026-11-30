@@ -419,13 +419,15 @@ test('BulkGate checks credit without sending SMS or exposing the wallet, in inac
   assert.equal(await checkBulkGateCredit(getEnv(config),async()=>{throw Error('timeout');}),'unverified');
   assert.equal(await checkBulkGateCredit(getEnv(config),async()=>new Response(JSON.stringify({error:'authentication_failed',code:401}))), 'unverified');
   const live=getEnv({...config,SMS_SEND_MODE:'live'});
-  assert.equal(await checkBulkGateCredit(live,fetcher(1)),'credit_ok');
+  assert.equal(await checkBulkGateCredit(live,fetcher(1)),'credit_ok_live');
   assert.equal(await checkBulkGateCredit(live,fetcher(0)),'attention');
   assert.equal(await checkBulkGateCredit(live,fetcher(-1)),'attention');
   assert.equal(await checkBulkGateCredit(live,fetcher('5')),'attention');
   assert.equal(await checkBulkGateCredit(live,fetcher(1,401)),'attention');
   assert.equal(await checkBulkGateCredit(live,async()=>{throw Error('timeout');}),'attention');
   assert.equal(await checkBulkGateCredit(live,async()=>new Response(JSON.stringify({error:'authentication_failed',code:401}))),'attention');
+  assert.equal(await checkBulkGateCredit(getEnv({...config,SMS_SEND_MODE:'disabled'}),fetcher(1)),'credit_ok');
+  assert.equal(await checkBulkGateCredit(getEnv({...config,SMS_SEND_MODE:'dry_run'}),fetcher(1)),'credit_ok');
   assert.equal(await checkBulkGateCredit(getEnv({...config,SMS_SEND_MODE:'dry_run'}),fetcher(0)),'no_credit');
 });
 
@@ -455,6 +457,12 @@ test('notification evidence is independent, bounded to the process view and cont
   assert.deepEqual(data.notifications,{resend:'ok',email:'recent',bulkgate:'credit_ok'});
   assert.equal(calls,2);assert.equal(emailReads,1);
   assert.doesNotMatch(JSON.stringify(data),/123456|private-status|private-wallet|mock-secret-token/);
+  const active=fixture({...opts,notificationEnv:{...opts.notificationEnv,SMS_SEND_MODE:'live'}});
+  const activeReply=await active.handler(active.request('?view=processes'));
+  assert.equal(activeReply.status,200);
+  const activeData=await activeReply.json();
+  assert.deepEqual(activeData.notifications,{resend:'ok',email:'recent',bulkgate:'credit_ok_live'});
+  assert.doesNotMatch(JSON.stringify(activeData),/123456|private-status|private-wallet|mock-secret-token/);
   for(const [readRecentEmail,expected] of [[async()=>false,'none'],[async()=>{throw Error('private db');},'unverified']]){
     const f=fixture({...opts,readRecentEmail,notificationFetch:async()=>{throw Error('network');}});
     const reply=await f.handler(f.request('?view=processes'));
