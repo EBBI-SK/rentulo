@@ -89,11 +89,12 @@ test("Cron uses a Vault secret, has an inert default, and cannot reach an unconf
   assert.match(worker, /if \(verified\.error \|\| verified\.data !== true\)/);
 });
 
-test("SMS is opt-in, simulated by default and live sends are restricted to TEST allowlist", () => {
+test("SMS is opt-in, disabled by default, and live is restricted to known projects", () => {
   assert.match(worker, /SMS_SEND_MODE/);
   assert.match(worker, /\|\| "disabled"/);
   assert.match(worker, /if \(mode === "dry_run"\) return \{ outcome: "simulated" \}/);
   assert.match(worker, /https:\/\/vspposovhdgvbeukoivh\.supabase\.co/);
+  assert.match(worker, /https:\/\/tfvgxrdjrpicgtvovehl\.supabase\.co/);
   assert.match(worker, /SMS_ALLOWED_NUMBERS/);
   assert.match(worker, /BULKGATE_APPLICATION_TOKEN/);
   assert.match(worker, /https:\/\/portal\.bulkgate\.com\/api\/1\.0\/simple\/transactional/);
@@ -123,7 +124,11 @@ const reliabilityMigration = read("supabase/migrations/20261012150000_harden_res
 async function runWorkerHarness({
   jobs = [], mode = "disabled", ackFailureId = null,
   markerAccepted = true, smsTransportFails = false, emailDelayMs = 0,
+  projectUrl = "https://vspposovhdgvbeukoivh.supabase.co",
+  allowedNumbers = "+421905123456", phone = "+421905123456", smsOptIn = true,
+  applicationId = "1234", applicationToken = "test-bulkgate-token",
 } = {}) {
+  const { phoneToE164, smsMessage } = await sms;
   const steps = [];
   const ackCalls = [];
   let activeTransports = 0;
@@ -131,12 +136,12 @@ async function runWorkerHarness({
   let batchLimit = null;
   let handler;
   const envValues = {
-    SUPABASE_URL: "https://vspposovhdgvbeukoivh.supabase.co",
+    SUPABASE_URL: projectUrl,
     SUPABASE_SERVICE_ROLE_KEY: "test-server-role",
     SMS_SEND_MODE: mode,
-    SMS_ALLOWED_NUMBERS: "+421905123456",
-    BULKGATE_APPLICATION_ID: "1234",
-    BULKGATE_APPLICATION_TOKEN: "test-bulkgate-token",
+    SMS_ALLOWED_NUMBERS: allowedNumbers,
+    BULKGATE_APPLICATION_ID: applicationId,
+    BULKGATE_APPLICATION_TOKEN: applicationToken,
   };
 
   const admin = {
@@ -170,7 +175,7 @@ async function runWorkerHarness({
         single() { return this; },
         abortSignal() {
           if (table === "profiles") return Promise.resolve({ data: {
-            phone: "+421905123456", preferred_language: "sk", sms_notifications: true,
+            phone, preferred_language: "sk", sms_notifications: smsOptIn,
           }, error: null });
           if (table === "reservations") return Promise.resolve({ data: { reservation_number: "R-000020" }, error: null });
           throw Error(`Unexpected table ${table}`);
@@ -202,8 +207,8 @@ async function runWorkerHarness({
   const context = vm.createContext({
     Deno: { serve(fn) { handler = fn; }, env: { get(name) { return envValues[name]; } } },
     createClient() { return admin; },
-    phoneToE164(value) { return value ? String(value) : null; },
-    smsMessage() { return "Rentulo: rezervacia R-000020"; },
+    phoneToE164,
+    smsMessage,
     Response,
     AbortSignal,
     fetch: fetchMock,
@@ -272,6 +277,71 @@ test("P1-1: live SMS only reaches BulkGate AFTER its database dispatch marker", 
   assert.ok(run.steps.indexOf("mark_reservation_sms_dispatch_started") >= 0);
   assert.ok(run.steps.indexOf("mark_reservation_sms_dispatch_started") < run.steps.indexOf("bulkgate_api_request"));
   assert.equal(run.ackCalls[0].p_provider_message_id, "sms-test-1");
+});
+
+const prodProject = "https://tfvgxrdjrpicgtvovehl.supabase.co";
+const testProject = "https://vspposovhdgvbeukoivh.supabase.co";
+
+test("PROD: live opt-in SMS reaches BulkGate once after the dispatch marker", async () => {
+  for (const allowedNumbers of ["", "+420777123456"]) {
+    const run = await runWorkerHarness({ jobs: [testClaim(1, "sms")], mode: "live",
+      projectUrl: prodProject, phone: "+420777123456", allowedNumbers });
+    assert.equal(run.status, 200);
+    assert.equal(run.body.sent, 1);
+    assert.equal(run.steps.filter(s => s === "bulkgate_api_request").length, 1);
+    assert.ok(run.steps.indexOf("mark_reservation_sms_dispatch_started") < run.steps.indexOf("bulkgate_api_request"));
+    assert.equal(run.ackCalls[0].p_provider_message_id, "sms-test-1");
+  }
+});
+
+test("PROD: live mode and opt-in are required; missing credentials, bad mode and invalid phone fail closed", async () => {
+  for (const [options, outcome] of [
+    [{mode: ""}, "skipped"],
+    [{mode: "disabled"}, "skipped"],
+    [{mode: "dry_run"}, "simulated"],
+    [{mode: "unexpected"}, "dead"],
+    [{smsOptIn: false}, "skipped"],
+    [{phone: "invalid"}, "skipped"],
+    [{applicationId: ""}, "dead"],
+    [{applicationToken: ""}, "dead"],
+    [{allowedNumbers: "+420888123456"}, "skipped"],
+    [{allowedNumbers: "invalid"}, "skipped"],
+    [{allowedNumbers: " "}, "skipped"],
+  ]) {
+    const run = await runWorkerHarness({jobs: [testClaim(1, "sms")], mode: "live",
+      projectUrl: prodProject, allowedNumbers: "", ...options});
+    assert.equal(run.status, 200);
+    assert.equal(run.ackCalls[0].p_outcome, outcome, JSON.stringify(options));
+    assert.ok(!run.steps.includes("mark_reservation_sms_dispatch_started"));
+    assert.ok(!run.steps.includes("bulkgate_api_request"));
+  }
+});
+
+test("TEST: nonempty valid allowlist remains mandatory; unknown projects cannot send live SMS", async () => {
+  for (const [projectUrl, allowedNumbers, outcome] of [
+    [testProject, "", "skipped"],
+    [testProject, "+420777123456", "skipped"],
+    [testProject, "invalid", "skipped"],
+    ["https://unknown.supabase.co", "+421905123456", "dead"],
+    [prodProject + ".example", "+421905123456", "dead"],
+  ]) {
+    const run = await runWorkerHarness({jobs: [testClaim(1, "sms")], mode: "live", projectUrl, allowedNumbers});
+    assert.equal(run.ackCalls[0].p_outcome, outcome);
+    assert.ok(!run.steps.includes("mark_reservation_sms_dispatch_started"));
+    assert.ok(!run.steps.includes("bulkgate_api_request"));
+  }
+});
+
+test("PROD: failed marker prevents submission and ambiguous transport is never retried", async () => {
+  for (const [options, outcome] of [
+    [{markerAccepted: false}, "retry"],
+    [{smsTransportFails: true}, "dead"],
+  ]) {
+    const run = await runWorkerHarness({jobs: [testClaim(1, "sms")], mode: "live",
+      projectUrl: prodProject, allowedNumbers: "", ...options});
+    assert.equal(run.ackCalls[0].p_outcome, outcome);
+    assert.equal(run.steps.filter(s => s === "bulkgate_api_request").length, options.smsTransportFails ? 1 : 0);
+  }
 });
 
 test("P1-1: failure to persist SMS dispatch marker prevents ANY provider call", async () => {

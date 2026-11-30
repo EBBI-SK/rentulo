@@ -393,7 +393,7 @@ test('Resend public status probe has no account credentials and fails closed on 
   assert.equal(await checkResendStatus(async()=>new Response('not json')),'unverified');
 });
 
-test('BulkGate checks only credit and never enables or sends PROD SMS',async()=>{
+test('BulkGate checks credit without sending SMS or exposing the wallet, in inactive and live modes',async()=>{
   const config={BULKGATE_APPLICATION_ID:'123',BULKGATE_APPLICATION_TOKEN:'mock-secret-token'};
   const getEnv=env=>name=>env[name];
   let calls=0;
@@ -407,7 +407,8 @@ test('BulkGate checks only credit and never enables or sends PROD SMS',async()=>
   };
   assert.equal(await checkBulkGateCredit(getEnv({}),fetcher(1)),'pending');
   assert.equal(await checkBulkGateCredit(getEnv({BULKGATE_APPLICATION_ID:'123'}),fetcher(1)),'unverified');
-  assert.equal(await checkBulkGateCredit(getEnv({...config,SMS_SEND_MODE:'live'}),fetcher(1)),'attention');
+  assert.equal(await checkBulkGateCredit(getEnv({SMS_SEND_MODE:'live'}),fetcher(1)),'attention');
+  assert.equal(await checkBulkGateCredit(getEnv({SMS_SEND_MODE:'live',BULKGATE_APPLICATION_ID:'123'}),fetcher(1)),'attention');
   assert.equal(await checkBulkGateCredit(getEnv({...config,SMS_SEND_MODE:'invalid'}),fetcher(1)),'attention');
   assert.equal(calls,0);
   assert.equal(await checkBulkGateCredit(getEnv(config),fetcher(1)),'credit_ok');
@@ -417,6 +418,15 @@ test('BulkGate checks only credit and never enables or sends PROD SMS',async()=>
   assert.equal(await checkBulkGateCredit(getEnv(config),fetcher(1,401)),'unverified');
   assert.equal(await checkBulkGateCredit(getEnv(config),async()=>{throw Error('timeout');}),'unverified');
   assert.equal(await checkBulkGateCredit(getEnv(config),async()=>new Response(JSON.stringify({error:'authentication_failed',code:401}))), 'unverified');
+  const live=getEnv({...config,SMS_SEND_MODE:'live'});
+  assert.equal(await checkBulkGateCredit(live,fetcher(1)),'credit_ok');
+  assert.equal(await checkBulkGateCredit(live,fetcher(0)),'attention');
+  assert.equal(await checkBulkGateCredit(live,fetcher(-1)),'attention');
+  assert.equal(await checkBulkGateCredit(live,fetcher('5')),'attention');
+  assert.equal(await checkBulkGateCredit(live,fetcher(1,401)),'attention');
+  assert.equal(await checkBulkGateCredit(live,async()=>{throw Error('timeout');}),'attention');
+  assert.equal(await checkBulkGateCredit(live,async()=>new Response(JSON.stringify({error:'authentication_failed',code:401}))),'attention');
+  assert.equal(await checkBulkGateCredit(getEnv({...config,SMS_SEND_MODE:'dry_run'}),fetcher(0)),'no_credit');
 });
 
 test('notification evidence is independent, bounded to the process view and contains only fixed states',async()=>{

@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.119.0";
 import { phoneToE164, smsMessage } from "../_shared/notification-sms.mjs";
 
 // BOD 13: the only worker for reservation email AND opt-in SMS.
@@ -134,16 +134,19 @@ async function deliverSms(
   if (!bodyText) return { outcome: "dead", error: "Unexpected SMS template or reference" };
   if (mode === "dry_run") return { outcome: "simulated" };
 
-  // A live SMS cannot be sent accidentally when PROD is copied or deployed.
-  // During BOD 13, TEST is the only eligible project, and a per-phone allowlist
-  // is mandatory. PROD activation requires a separate approved change.
-  if (projectUrl !== "https://vspposovhdgvbeukoivh.supabase.co") {
+  // Explicit live mode is permitted only in the two known Rentulo projects.
+  // TEST always requires an allowlist. PROD can use the same setting to
+  // restrict the first controlled live test; an empty PROD setting permits
+  // opted-in recipients only after the operator approves full activation.
+  const isTest = projectUrl === "https://vspposovhdgvbeukoivh.supabase.co";
+  const isProd = projectUrl === "https://tfvgxrdjrpicgtvovehl.supabase.co";
+  if (!isTest && !isProd) {
     return { outcome: "dead", error: "Live SMS is not permitted in this environment" };
   }
-  const allowlist = (runtime.env.get("SMS_ALLOWED_NUMBERS") || "")
-    .split(",").map(phoneToE164).filter(Boolean);
-  if (!allowlist.includes(phone)) {
-    return { outcome: "skipped", error: "Recipient is not on TEST SMS allowlist" };
+  const rawAllowlist = runtime.env.get("SMS_ALLOWED_NUMBERS") || "";
+  const allowlist = rawAllowlist.split(",").map(phoneToE164).filter(Boolean);
+  if ((isTest || rawAllowlist !== "") && !allowlist.includes(phone)) {
+    return { outcome: "skipped", error: "Recipient is not on SMS allowlist" };
   }
   const appId = Number(runtime.env.get("BULKGATE_APPLICATION_ID") || "");
   const appToken = runtime.env.get("BULKGATE_APPLICATION_TOKEN") || "";
