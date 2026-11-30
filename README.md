@@ -1,12 +1,12 @@
 # Rentulo
 
-**Aktuálny technický prehľad: 29. 11. 2026.** Podrobný stav, dôkazy nasadenia, bezpečnostné hranice a zostávajúce kroky sú v [HANDOVER.md](HANDOVER.md). Staršie verzie týchto súborov (august – október 2026) sú historické snímky v Git histórii, **nie aktuálne prevádzkové pokyny**.
+**Aktuálny technický prehľad: 30. 11. 2026.** Podrobný stav, dôkazy nasadenia, bezpečnostné hranice a zostávajúce kroky sú v [HANDOVER.md](HANDOVER.md). Staršie verzie týchto súborov (august – október 2026) sú historické snímky v Git histórii, **nie aktuálne prevádzkové pokyny**.
 
 **Rentulo** je platforma na prenájom vecí medzi **súkromnými osobami v Českej republike** (V1). Prevádzkovateľ: **EBBI s. r. o.**, Slovensko. Registrácia nie je obmedzená len na českú štátnu príslušnosť, samotné prenájmy vo V1 však prebiehajú iba v ČR. Rozhranie podporuje **CZ (predvolené), SK, EN, DE a PL**. Podnikatelia/PRO a dopyty patria až do budúcej verzie.
 
 ## Stav projektu
 
-- **Bod 2.3 – notifikácie (29. 11. 2026, 13:19 SEČ):** Rentulo PR #198 (`7b96192`), Office PR #39 (`a1fb098`), lokálne testy oboch projektov úspešné (Office 324/324), Rentulo CI a Office Preview úspešné. V Office Production potvrdené: Resend bez hláseného výpadku, prijatie rezervačného e-mailu poskytovateľom za posledných 24 h potvrdené, BulkGate čaká na aktiváciu, 0 otvorených hlásených problémov. Monitorovanie pre súčasnú konfiguráciu je nasadené a overené. Celkový stav zostáva **Čiastočne overené**. BulkGate API a kredit ešte neboli reálne overené; pred schválenou aktiváciou SMS treba doplniť monitoring aktívneho režimu. E-mailový dôkaz nie je potvrdením doručenia do schránky.
+- **Bod 2.3 – produkčné SMS a monitoring (30. 11. 2026, 15:47 SEČ):** BulkGate PROD API je nakonfigurované, kredit dostupný, `SMS_SEND_MODE=live`; produkčný `SMS_ALLOWED_NUMBERS` bol odstránený. Rentulo PR #200 (`494c1ca`) povolil ostré SMS v PROD iba pre príjemcov s opt-in, PR #201 (`663247b`) opravil rozlíšenie aktívneho režimu v monitoringu, Office PR #41 (`da7491e`) zobrazí nový stav. Lokálne testy 951/951 Rentulo a 325/325 Office, Rentulo CI a Vercel úspešné. V Office Production prakticky potvrdené „BulkGate kredit dostupný, SMS aktívne“, Resend bez hláseného výpadku, prijatie e-mailu potvrdené za 24 h, crony 5/5, Stripe LIVE odpovedá, 0 otvorených hlásených problémov. Celkový stav zostáva **Čiastočne overené**: prvé reálne doručenie produkčnej SMS sa potvrdí pri skutočnej rezervácii. Bez umelých testovacích účtov alebo rezervácií v PROD. TEST zostáva oddelený; pri živých SMS v TEST je povinný allowlist.
 
 - **Bod 2.2 – Stripe LIVE (29. 11. 2026, 13:01 SEČ):** Rentulo PR #196 (`70e92d0`), Office PR #37 (`080a16a`), lokálne testy oboch projektov úspešné (Office 322/322), Rentulo CI a Office Preview úspešné. V Office Production je riadok Platby a výplaty **Overené**, Stripe LIVE odpovedá, 0 otvorených hlásených problémov. Ide o dostupnosť autorizovaného Stripe API, nie o test platby, refundu alebo výplaty. Vtedy celkový stav zostal **Čiastočne overené**; následné overenie monitoringu notifikácií je uvedené vyššie.
 
@@ -23,7 +23,7 @@
 - **Supabase Edge Functions – verzovanie:** audit 19. 11. zistil 24/26 zdrojových funkcií s importom Supabase JS iba cez `@2`, jedna má pevné `2.119.0`, jedna knižnicu nepoužíva. **Nerobiť hromadný redeploy**. Pri plánovanej úprave konkrétnej funkcie pripnúť presnú kompatibilnú verziu a cielene otestovať/nasadiť až po schválení.
 - **Rentulo Office, bod 3 (15. 11.):** automatické zachytávanie a bezpečné odosielanie vybraných prevádzkových problémov z Rentulo PROD do samostatnej databázy Office je **AKTÍVNE / FUNKČNE OVERENÉ**. Produkčný outbox SQL iba **APPLIED / DO NOT RERUN**, Edge Function nasadená, cron každých 5 minút bez novej úlohy. Jedna neostrá udalosť doručená na prvý pokus a nezávisle prečítaná v Office DB. Vtedajší test overil technický prenos udalosti, nie kompletné spracovanie prípadu v Office. Pozri [Office udalosti PROD](docs/RENTULO_OFFICE_PROD_EVENTS_APPLIED.md).
 - **SEO 19A–19C:** nasadené do PROD 10. 11. 2026 (PR #157); **19D – sprístupnenie indexovania a Search Console** až pri schválenom štarte.
-- **Zostáva pred štartom:** verejný prístup k PROD je od 27. 11. povolený; vyhodnotiť skutočný český end-to-end prenájom s platbou, PIN, vrátením a transferom; následné overenie pozvánky/hodnotenia; aktivácia a skúška produkčných SMS podľa osobitného rozhodnutia (plán deň pred štartom); finálny launch postup bez testovacích dát. Detailný zoznam a hranice overenia sú v HANDOVER.
+- **Zostáva pred štartom:** verejný prístup k PROD je od 27. 11. povolený; vyhodnotiť skutočný český end-to-end prenájom s platbou, PIN, vrátením a transferom; následné overenie pozvánky/hodnotenia; overenie prvého reálneho doručenia produkčnej SMS pri skutočnej rezervácii (aktivované 30. 11.); finálny launch postup bez testovacích dát. Detailný zoznam a hranice overenia sú v HANDOVER.
 
 ## Základné pravidlá V1
 
@@ -53,7 +53,7 @@ Rozhodujúce právne znenie je **Obchodné podmienky V1.0**, s účinnosťou **o
 
 - **Frontend:** statické HTML/CSS/JavaScript, bez SPA frameworku.
 - **Backend:** Supabase Auth, PostgreSQL, RLS, RPC, Storage a Edge Functions; Vercel hosting a serverless SEO API.
-- **Integrácie:** Stripe, Resend, BulkGate (produkčné SMS zatiaľ neaktivovať), Geoapify EU, OpenStreetMap, cron-job.org.
+- **Integrácie:** Stripe, Resend, BulkGate (produkčné SMS aktívne od 30. 11.; reálne doručenie zatiaľ nepotvrdené), Geoapify EU, OpenStreetMap, cron-job.org.
 - `api/` – SEO stránky, SSR výsledkov a sitemap; `css/`, `js/` – UI, lokalizácie a klient.
 - `scripts/build-site.mjs` – oddelený TEST/PROD build; `scripts/seo-pages.json` – SEO katalóg.
 - `supabase/migrations/` – historické/TEST migračné zdroje; **na PROD nič nespúšťať automaticky**.
@@ -80,7 +80,7 @@ npm run build
 
 ## Ďalšie dôležité dokumenty
 
-- [HANDOVER.md](HANDOVER.md) – **stav aktualizovaný 29. 11. 2026**, čo je hotové, čo ostáva, presné prevádzkové pravidlá a dôkazy.
+- [HANDOVER.md](HANDOVER.md) – **stav aktualizovaný 30. 11. 2026**, čo je hotové, čo ostáva, presné prevádzkové pravidlá a dôkazy.
 - [Nasadenie hodnotení do PROD](docs/PLATFORM_REVIEWS_V1_PROD.md) – pôvodný release runbook; kroky „pred nasadením“ sú už **historicky vykonané** 12. 11. 2026.
 - [SEO 19A–19C PROD](docs/SEO_19_PROD_RELEASE_20261110.md) – zdrojový release plán; 19D je samostatný launch krok.
 - [POHODA provízie](docs/POHODA_PROVIZIE_TEST.md) – metodika exportu a výnimky, najmä ECB a potvrdené vrátenie.
