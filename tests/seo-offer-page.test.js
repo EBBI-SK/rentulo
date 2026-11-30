@@ -327,8 +327,9 @@ test('SEO redirects leave current production controls and canonical routes untou
     source: '/nabidka/:id', destination: '/api/offer-page?id=:id'
   });
   assert.ok(vercel.redirects.some(x => x.source === '/muj-ucet' && x.destination === '/'));
-  assert.ok(vercel.headers.some(x => x.has?.some(h => h.type === 'host' &&
-    String(h.value?.re || '').includes('rentulo') && String(h.value?.re || '').includes('com')) &&
-    x.headers?.some(h => h.key === 'X-Robots-Tag' && h.value === 'noindex')));
+  const prodRule = vercel.headers.find(x => x.has?.some(h => h.type === 'host' &&
+    new RegExp(h.value.re).test('rentulo.com')));
+  assert.ok(prodRule?.headers.some(h => h.key === 'Content-Security-Policy'));
+  assert.ok(!prodRule.headers.some(h => h.key.toLowerCase() === 'x-robots-tag'));
   assert.equal(simulatedVercelRedirect('https://rentulo.eu/nabidka/' + offerId), null);
 });

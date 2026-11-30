@@ -54,7 +54,7 @@ test('default build remains TEST and does not expose a sitemap', () => {
   });
 });
 
-test('PROD robots.txt references only the future production sitemap', () => {
+test('PROD robots.txt references only the production sitemap', () => {
   buildAndCheck(prodEnvironment, output => {
     const robots = readFileSync(path.join(output, 'robots.txt'), 'utf8');
     assert.equal(robots, 'User-agent: *\nAllow: /\n\nSitemap: https://rentulo.com/sitemap.xml\n');
@@ -75,19 +75,24 @@ test('PROD no longer emits a static sitemap that could mask the live rewrite', (
   assert.ok(vercel.rewrites.some(rule => rule.source === '/nabidka/:id'));
 });
 
-test('prelaunch TEST, PROD and preview hosts still have X-Robots-Tag noindex', () => {
+test('Only TEST and non-production hosts have global X-Robots-Tag noindex', () => {
   const rules = vercel.headers.filter(rule =>
     rule.headers.some(header => header.key.toLowerCase() === 'x-robots-tag')
   );
-  assert.equal(rules.length, 3);
-  for (const host of ['rentulo.eu', 'rentulo.com', 'rentulo.vercel.app', 'rentulo-prod.vercel.app']) {
+  assert.equal(rules.length, 2);
+  for (const [host, expected] of [
+    ['rentulo.com', 0], ['www.rentulo.com', 0],
+    ['rentulo.eu', 1], ['www.rentulo.eu', 1],
+    ['rentulo.vercel.app', 1], ['rentulo-prod.vercel.app', 1],
+    ['rentulo-prod-preview.vercel.app', 1], ['rentulo.com.example.org', 1]
+  ]) {
     const matching = rules.filter(rule => {
       const ruleCondition = rule.has?.[0] || rule.missing?.[0];
       const matches = new RegExp(ruleCondition.value.re).test(host);
       return rule.has ? matches : !matches;
     });
-    assert.equal(matching.length, 1, `Expected one noindex rule for ${host}`);
-    assert.equal(matching[0].headers.find(h => h.key === 'X-Robots-Tag').value, 'noindex');
+    assert.equal(matching.length, expected, `Unexpected number of noindex rules for ${host}`);
+    if (expected) assert.equal(matching[0].headers.find(h => h.key === 'X-Robots-Tag').value, 'noindex');
   }
 });
 

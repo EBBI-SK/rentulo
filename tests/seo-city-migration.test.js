@@ -58,7 +58,7 @@ test('JS and literal SQL transliteration agree on Czech city names', async () =>
   }
 });
 
-test('city URL does not shadow stable subcategories or change noindex hosts', () => {
+test('city URL does not shadow stable subcategories or change launch noindex policy', () => {
   const city = vercel.rewrites.find(r => r.source === '/kategorie/:slug/mesto/:city');
   assert.ok(city);
   assert.equal(city.destination, '/api/city-page?slug=:slug&city=:city');
@@ -67,6 +67,6 @@ test('city URL does not shadow stable subcategories or change noindex hosts', ()
   assert.ok(vercel.rewrites.some(r => r.source === '/nabidky'));
   assert.deepEqual(vercel.functions['api/city-page.mjs'], { includeFiles: '{detail.html,js/supabase-config.js}' });
   const rules = vercel.headers.filter(r => r.headers.some(h => h.key === 'X-Robots-Tag'));
-  assert.equal(rules.length, 3);
+  assert.equal(rules.length, 2);
   for (const rule of rules) assert.equal(rule.headers.find(h => h.key === 'X-Robots-Tag').value, 'noindex');
 });
