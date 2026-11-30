@@ -277,6 +277,7 @@ async function readRecentEmail(current: Date): Promise<boolean> {
 
 runtime.serve(createStatsHandler({
   readProcesses, readRecentEmail, readCommissionRows,
+  ecbFetch: globalThis.fetch,
   getEnv: env,
   createCounter() {
     const key = readDatabaseKey();
