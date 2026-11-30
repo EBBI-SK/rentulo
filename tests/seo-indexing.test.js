@@ -44,8 +44,12 @@ test('TEST and Vercel deployment / preview domains are never indexable', () => {
   }
 });
 
-test('PROD custom domain remains noindex until the approved public launch', () => {
+test('Only PROD custom domains are eligible for public indexing after launch', () => {
   for (const hostname of ['rentulo.com', 'www.rentulo.com']) {
-    assertNotIndexable(hostname);
+    const headers = matchingHeaders(hostname);
+    assert.equal(headers.filter(h => h.key.toLowerCase() === 'x-robots-tag').length, 0,
+      `No global X-Robots-Tag expected for ${hostname}`);
+    assert.equal(headers.filter(h => h.key === 'Content-Security-Policy').length, 1,
+      `Existing CSP must remain present for ${hostname}`);
   }
 });

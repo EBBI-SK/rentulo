@@ -60,7 +60,7 @@ test('PROD SEO uses isolated publishable Supabase settings without TEST cross-co
     RENTULO_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_SuperPrivateNotAllowed' }), /publishable/);
 });
 
-test('PROD SSR produces public offer photos directly in HTML, with noindex before launch', async () => {
+test('PROD SSR produces public offer photos directly in HTML and search results remain noindex', async () => {
   const { res, calls } = await mockRequest('GET', 'rentulo.com', '/vysledky.html');
   assert.equal(res.statusCode, 200);
   assert.equal(res.headers['x-robots-tag'], 'noindex');
@@ -91,14 +91,19 @@ test('Cross-domain, user-filtered and HEAD requests never pre-render unrequested
   assert.equal(head.res.body, '');
 });
 
-test('Prelaunch Vercel rule keeps both custom domains and previews noindex', () => {
+test('Vercel enables production indexing while keeping TEST and previews noindex', () => {
   const vercel = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8'));
   assert.ok(vercel.rewrites.some(x => x.source === '/vysledky.html' &&
     x.destination === '/api/results-page'));
   assert.ok(vercel.rewrites.some(x => x.source === '/kategorie/:slug'));
   assert.ok(vercel.rewrites.some(x => x.source === '/kategorie/:slug/mesto/:city'));
   const noindex = vercel.headers.filter(rule => rule.headers.some(h => h.key === 'X-Robots-Tag'));
-  assert.equal(noindex.length, 3);
+  assert.equal(noindex.length, 2);
+  const prodRule = vercel.headers.find(rule => rule.has?.some(condition =>
+    condition.type === 'host' && new RegExp(condition.value.re).test('rentulo.com')));
+  assert.ok(prodRule, 'Production host rule must remain present');
+  assert.ok(prodRule.headers.some(h => h.key === 'Content-Security-Policy'));
+  assert.ok(!prodRule.headers.some(h => h.key.toLowerCase() === 'x-robots-tag'));
   for (const rule of noindex) {
     assert.equal(rule.headers.find(h => h.key === 'X-Robots-Tag').value, 'noindex');
   }
