@@ -487,3 +487,74 @@ test('email monitoring reads only recent accepted-message evidence and never cal
   assert.match(read,/AbortSignal\.timeout\(3000\)/);
   assert.doesNotMatch(read,/\.insert\(|\.update\(|\.delete\(|\.rpc\(|send-reservation-email/);
 });
+
+// Finance uses the same server-only authentication and never returns row identifiers.
+import { summarizeCommissions, extensionChargeVerified, fetchCommissionRates } from '../supabase/functions/office-platform-stats/commissions.mjs';
+const commissionRows = (extra={}) => [{kind:'original',day:'2026-11-30',commission_czk:70,count:'2',...extra}];
+const commissionFeed = (lines=['2026-11-27,24.5','2026-11-30,25']) => async (url,options) => {
+  assert.match(url,/^https:\/\/data-api\.ecb\.europa\.eu\/service\/data\/EXR\/D\.CZK\.EUR\.SP00\.A\?/);
+  assert.equal(options.method,'GET');
+  const end=new URL(url).searchParams.get('endPeriod');
+  return new Response('TIME_PERIOD,OBS_VALUE\n'+lines.filter(line=>line.slice(0,10)<=end).join('\n'));
+};
+const extensionRow = {kind:'extension',day:'2026-11-30',commission_czk:15,count:'1',charge_id:'ch_privateExt',intent_id:'pi_privateExt',charge_total_minor:'15000'};
+const stripeCharge = {object:'charge',id:'ch_privateExt',payment_intent:'pi_privateExt',livemode:true,status:'succeeded',paid:true,captured:true,currency:'czk',amount:15000,amount_captured:15000,amount_refunded:0,refunded:false,disputed:false,refunds:{object:'list',has_more:false,data:[]},receipt_email:'private@example.invalid'};
+test('commission total uses the last published ECB day BEFORE return and rounds each fee separately',async()=>{
+  const result=await summarizeCommissions(commissionRows(),'2026-11',{ecbFetch:commissionFeed()});
+  assert.deepEqual(result,{state:'complete',eur_minor:572,czk_minor:14000,confirmed_count:2,review_count:0});
+  const result2=await summarizeCommissions([...commissionRows(),{kind:'original',day:'2026-12-01',commission_czk:70,count:1}],'all',{ecbFetch:commissionFeed()});
+  assert.equal(result2.eur_minor,852);assert.equal(result2.czk_minor,21000);
+});
+test('verified empty period is zero without ECB or Stripe; uncertain data is not zero',async()=>{
+  const noFetch=async()=>{assert.fail('External service not needed');};
+  assert.deepEqual(await summarizeCommissions([],'all',{ecbFetch:noFetch,stripeFetch:noFetch}),{state:'complete',eur_minor:0,czk_minor:0,confirmed_count:0,review_count:0});
+  assert.deepEqual(await summarizeCommissions([{kind:'review',count:'3'}],'all',{ecbFetch:noFetch}),{state:'review',eur_minor:0,czk_minor:0,confirmed_count:0,review_count:3});
+  assert.equal((await summarizeCommissions(commissionRows(),'all',{ecbFetch:async()=>new Response('',{status:503})})).eur_minor,null);
+  assert.equal((await summarizeCommissions(commissionRows(),'all',{ecbFetch:commissionFeed(['2026-11-20,25'])})).state,'rate_unavailable');
+  await assert.rejects(summarizeCommissions(commissionRows(),'2026-12'));
+});
+test('positive extension requires matching LIVE charge and explicit empty refund list',async()=>{
+  const fetcher=async(url,options)=>{
+    assert.match(url,/^https:\/\/api\.stripe\.com\/v1\/charges\/ch_privateExt\?expand%5B%5D=refunds$/);
+    assert.equal(options.method,'GET');assert.equal(options.headers.Authorization,'Bearer sk_live_fake');
+    return Response.json(stripeCharge);
+  };
+  const result=await summarizeCommissions([...commissionRows(),extensionRow],'all',{stripeSecret:'sk_live_fake',stripeFetch:fetcher,ecbFetch:commissionFeed()});
+  assert.deepEqual(result,{state:'complete',eur_minor:633,czk_minor:15500,confirmed_count:3,review_count:0});
+  for(const change of [{livemode:false},{amount_refunded:1},{refunded:true},{disputed:true},{refunds:null},{refunds:{object:'list',has_more:false,data:[{status:'pending'}]}},{payment_intent:'pi_other'}]){
+    const result=await summarizeCommissions([...commissionRows(),extensionRow],'all',{stripeSecret:'sk_live_fake',stripeFetch:async()=>Response.json({...stripeCharge,...change}),ecbFetch:commissionFeed()});
+    assert.equal(result.state,'review');assert.equal(result.eur_minor,572);assert.equal(result.review_count,1);
+  }
+  let calls=0;
+  const result2=await summarizeCommissions([extensionRow,{...extensionRow,day:'2026-12-01'}],'all',{stripeSecret:'sk_live_fake',stripeFetch:async()=>{calls++;return Response.json(stripeCharge);}});
+  assert.equal(calls,0);assert.equal(result2.review_count,2);assert.equal(result2.confirmed_count,0);
+  assert.equal(await extensionChargeVerified({...extensionRow,charge_total_minor:15000},'sk_test_fake',fetcher),false);
+});
+test('commission route requires existing PROD secret and exact month; no source rows or Stripe IDs escape',async()=>{
+  let reads=0;
+  const create=(project=PROD_SUPABASE_URL)=>createStatsHandler({getEnv:name=>({RENTULO_OFFICE_STATS_SECRET:token,SUPABASE_URL:project})[name],
+    createCounter:()=>{assert.fail('Stats count must not run');},readCommissionRows:async month=>{reads++;assert.equal(month,'all');return commissionRows({charge_id:'ch_private',extra:'private'});},ecbFetch:commissionFeed()});
+  const req=(q,key=token,method='GET')=>new Request('https://prod.example/office-platform-stats'+q,{method,headers:{'x-rentulo-office-stats-secret':key}});
+  const h=create();
+  assert.equal((await h(req('?view=commissions&month=all','b'.repeat(64)))).status,401);
+  assert.equal((await create('https://test.example')(req('?view=commissions&month=all'))).status,503);
+  assert.equal((await h(req('?view=commissions&month=all',token,'POST'))).status,405);
+  for(const q of ['?view=commissions','?view=commissions&month=2026-13','?view=commissions&month=all&month=2026-11','?view=commissions&month=all&debug=true'])assert.equal((await h(req(q))).status,400);
+  assert.equal(reads,0);
+  const res=await h(req('?view=commissions&month=all'));
+  assert.equal(res.status,200);assert.equal(reads,1);
+  const body=await res.json();
+  assert.deepEqual(body,{source:'rentulo-prod',view:'commissions',month:'all',timezone:'Europe/Prague',state:'complete',eur_minor:572,czk_minor:14000,confirmed_count:2,review_count:0});
+  assert.doesNotMatch(JSON.stringify(body),/private|stripe|charge_id/);
+});
+test('commission reader uses a bounded read-only transaction and existing financial evidence',()=>{
+  const source=readFileSync(new URL('../supabase/functions/office-platform-stats/index.ts',import.meta.url),'utf8');
+  const read=source.split('async function readCommissionRows')[1].split('async function readProcesses')[0];
+  assert.match(read,/db\.begin\('read only'/);assert.match(read,/statement_timeout/);
+  assert.match(read,/public\.payments/);assert.match(read,/public\.reservation_extensions/);
+  assert.match(read,/gdpr_finalized_at/);assert.match(read,/Europe\/Prague/);
+  assert.match(read,/stripe_card_disputes/);assert.match(read,/reservation_dispute_settlements/);
+  assert.match(read,/refund_status = 'not_requested'/);assert.match(read,/stripe_refund_amount_minor = 0/);
+  assert.match(read,/case when verified then 'original' else 'review' end/);
+  assert.match(read,/count\(\*\)::text/);assert.doesNotMatch(read,/\b(insert into|update public|delete from|select \*)\b/i);
+});

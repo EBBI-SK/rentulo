@@ -55,6 +55,90 @@ async function processDatabase(dbUrl: string) {
   return processDbPromise;
 }
 
+// Closed reservations only; financial evidence stays inside the trusted server.
+// This query counts ambiguous cases instead of silently turning them into zero.
+// Period is the existing Prague confirmed-return basis, with the old fallback
+// date used ONLY to locate exceptions for review (never to book revenue).
+async function readCommissionRows(month: string) {
+  const dbUrl = env('SUPABASE_DB_URL') || '';
+  if (!dbUrl || env('SUPABASE_URL') !== PROD_SUPABASE_URL) throw Error('Commission source unavailable');
+  const start = month === 'all' ? null : month + '-01';
+  const db = await processDatabase(dbUrl);
+  return db.begin('read only', async (tx: any) => {
+    await tx`set local statement_timeout = '3500ms'`;
+    return tx`
+      with closed as (
+        select r.id as reservation_id, r.owner_id, r.gdpr_finalized_at as returned_at,
+          (coalesce(r.gdpr_finalized_at,p.transfer_created_at) at time zone 'Europe/Prague')::date as day,
+          p.platform_fee_amount as commission_czk,
+          coalesce(r.status::text = 'returned' and r.gdpr_finalized_at is not null
+            and r.gdpr_finalized_at <= now()
+            and p.provider = 'stripe' and p.status::text = 'paid' and p.currency = 'czk'
+            and p.owner_id = r.owner_id and p.payer_id = r.renter_id
+            and p.platform_fee_amount > 0 and p.owner_payout >= 0
+            and p.amount_total::bigint = p.platform_fee_amount::bigint + p.owner_payout::bigint
+            and p.stripe_amount_total_minor = p.amount_total::bigint * 100
+            and p.stripe_payment_intent_status = 'succeeded'
+            and p.stripe_payment_intent_id ~ '^pi_[A-Za-z0-9_-]+$'
+            and p.stripe_charge_id ~ '^ch_[A-Za-z0-9_-]+$'
+            and p.refund_status = 'not_requested' and p.stripe_refund_amount_minor = 0
+            and p.transfer_status = 'succeeded' and p.transfer_created_at >= r.gdpr_finalized_at
+            and p.transfer_created_at <= now()
+            and p.stripe_transfer_id ~ '^tr_[A-Za-z0-9_-]+$'
+            and p.stripe_transfer_amount_minor > 0
+            and p.stripe_transfer_currency ~ '^[a-z]{3}$'
+            and p.stripe_transfer_currency = p.stripe_charge_balance_currency
+            and p.stripe_charge_balance_amount_minor >= p.stripe_transfer_amount_minor
+            and not exists(select 1 from public.stripe_card_disputes d where d.reservation_id=r.id)
+            and not exists(select 1 from public.reservation_dispute_settlements s where s.reservation_id=r.id),false) as verified
+        from public.reservations r
+        left join public.payments p on p.reservation_id=r.id
+        where r.status::text in ('returned','no_show')
+      ), scoped as (
+        select reservation_id,owner_id,returned_at,day,commission_czk,verified from closed
+        where ${start}::date is null or day is null or
+          (day >= ${start}::date and day < (${start}::date + interval '1 month'))
+      ), extensions as (
+        select p.day, e.platform_fee_amount as commission_czk, e.stripe_charge_id as charge_id,
+          e.stripe_payment_intent_id as intent_id, e.amount_total::bigint * 100 as charge_total_minor,
+          coalesce(e.owner_id=p.owner_id and e.currency='czk' and e.platform_fee_amount > 0
+            and e.owner_payout >= 0 and e.amount_total::bigint=e.platform_fee_amount::bigint+e.owner_payout::bigint
+            and e.paid_at is not null and e.paid_at <= p.returned_at
+            and e.stripe_charge_id ~ '^ch_[A-Za-z0-9_-]+$'
+            and e.stripe_payment_intent_id ~ '^pi_[A-Za-z0-9_-]+$'
+            and ((e.owner_payout=0 and e.transfer_status='not_created' and nullif(btrim(e.stripe_transfer_id),'') is null
+                  and nullif(btrim(e.stripe_transfer_currency),'') is null
+                  and coalesce(e.stripe_transfer_amount_minor,0)=0)
+              or (e.owner_payout>0 and e.transfer_status='succeeded' and e.stripe_transfer_id ~ '^tr_[A-Za-z0-9_-]+$'
+                  and e.stripe_transfer_currency='czk' and e.stripe_transfer_amount_minor=e.owner_payout::bigint*100))
+            and not exists(select 1 from public.payments x where x.stripe_charge_id=e.stripe_charge_id
+                          or x.stripe_payment_intent_id=e.stripe_payment_intent_id or x.stripe_transfer_id=e.stripe_transfer_id)
+            and not exists(select 1 from public.reservation_extensions x where x.id<>e.id and
+              (x.stripe_charge_id=e.stripe_charge_id or x.stripe_payment_intent_id=e.stripe_payment_intent_id
+                or x.stripe_transfer_id=e.stripe_transfer_id)),false) as verified
+        from scoped p join public.reservation_extensions e on e.reservation_id=p.reservation_id
+        where p.verified and e.status='paid' and e.platform_fee_amount<>0
+      ), sources as (
+        select case when verified then 'original' else 'review' end as kind,
+          case when verified then to_char(day,'YYYY-MM-DD') end as day,
+          case when verified then commission_czk end as commission_czk,
+          null::text as charge_id, null::text as intent_id, null::bigint as charge_total_minor
+        from scoped
+        union all
+        select case when verified then 'extension' else 'review' end,
+          case when verified then to_char(day,'YYYY-MM-DD') end,
+          case when verified then commission_czk end,
+          case when verified then charge_id end, case when verified then intent_id end,
+          case when verified then charge_total_minor end
+        from extensions
+      )
+      select kind,day,commission_czk,charge_id,intent_id,charge_total_minor,count(*)::text as count
+      from sources group by kind,day,commission_czk,charge_id,intent_id,charge_total_minor
+      order by kind,day,commission_czk,charge_id
+    `;
+  });
+}
+
 async function readProcesses() {
   const started = Date.now();
   let phase = 'configuration';
@@ -192,7 +276,8 @@ async function readRecentEmail(current: Date): Promise<boolean> {
 }
 
 runtime.serve(createStatsHandler({
-  readProcesses, readRecentEmail,
+  readProcesses, readRecentEmail, readCommissionRows,
+  ecbFetch: globalThis.fetch,
   getEnv: env,
   createCounter() {
     const key = readDatabaseKey();
