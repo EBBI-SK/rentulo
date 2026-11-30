@@ -164,17 +164,19 @@ async function checkRecentEmail(readRecentEmail, current) {
   }
 }
 
-// The existing production worker deliberately prohibits LIVE SMS. Until a
-// separately approved activation, a positive wallet balance is not readiness.
+// Credit is independent of evidence of SMS delivery. Keep the existing Office
+// status contract; active SMS with unavailable credit/configuration needs attention.
 // POST /simple/info reads credit only; never use the transactional endpoint.
 export async function checkBulkGateCredit(getEnv, fetcher = globalThis.fetch) {
   const mode = (getEnv('SMS_SEND_MODE') || 'disabled').trim();
-  if (!['disabled','dry_run'].includes(mode)) return 'attention';
+  if (!['disabled','dry_run','live'].includes(mode)) return 'attention';
+  const live = mode === 'live';
+  const unavailable = live ? 'attention' : 'unverified';
   const rawId = getEnv('BULKGATE_APPLICATION_ID') || '';
   const token = getEnv('BULKGATE_APPLICATION_TOKEN') || '';
-  if (!rawId && !token) return 'pending';
+  if (!rawId && !token) return live ? 'attention' : 'pending';
   const id = Number(rawId);
-  if (!Number.isSafeInteger(id) || id <= 0 || token.length < 10) return 'unverified';
+  if (!Number.isSafeInteger(id) || id <= 0 || token.length < 10) return unavailable;
   try {
     const reply = await fetcher('https://portal.bulkgate.com/api/1.0/simple/info', {
       method: 'POST', redirect: 'error', cache: 'no-store',
@@ -184,15 +186,15 @@ export async function checkBulkGateCredit(getEnv, fetcher = globalThis.fetch) {
     });
     if (reply.status !== 200) {
       try { await reply.body?.cancel?.(); } catch { /* No provider payload is exposed. */ }
-      return 'unverified';
+      return unavailable;
     }
     const value = await reply.json();
     const credit = value?.data?.credit;
     if (value?.error || typeof credit !== 'number' || !Number.isFinite(credit) ||
-        typeof value.data.currency !== 'string' || !value.data.currency.trim()) return 'unverified';
-    return credit > 0 ? 'credit_ok' : 'no_credit';
+        typeof value.data.currency !== 'string' || !value.data.currency.trim()) return unavailable;
+    return credit > 0 ? 'credit_ok' : live ? 'attention' : 'no_credit';
   } catch {
-    return 'unverified';
+    return unavailable;
   }
 }
 
