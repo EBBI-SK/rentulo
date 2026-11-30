@@ -1,4 +1,5 @@
-// Rentulo PROD -> Rentulo Office: aggregates only. Never read or return row data.
+// Rentulo PROD -> Rentulo Office: aggregates only. Individual records never leave the server.
+import { validCommissionMonth, summarizeCommissions } from './commissions.mjs';
 // This module is runtime-neutral so authorization and date logic can be tested
 // without connecting to a production database.
 export const PROD_SUPABASE_URL = 'https://tfvgxrdjrpicgtvovehl.supabase.co';
@@ -198,7 +199,7 @@ export async function checkBulkGateCredit(getEnv, fetcher = globalThis.fetch) {
   }
 }
 
-export function createStatsHandler({ getEnv, createCounter, readProcesses, readRecentEmail,
+export function createStatsHandler({ getEnv, createCounter, readProcesses, readRecentEmail, readCommissionRows, ecbFetch,
   stripeFetch = globalThis.fetch, notificationFetch = globalThis.fetch,
   now = () => new Date() }) {
   return async function statsHandler(request) {
@@ -221,6 +222,22 @@ export function createStatsHandler({ getEnv, createCounter, readProcesses, readR
     catch { return response({ error: 'bad_request' }, 400); }
     // Keep the original ?day=... API untouched. The new authenticated process
     // summary is deliberately a separate read-only view on this same endpoint.
+    if (url.searchParams.get('view') === 'commissions') {
+      const month = url.searchParams.get('month');
+      if (url.searchParams.size !== 2 || !validCommissionMonth(month)) {
+        return response({error:'bad_request'},400);
+      }
+      try {
+        if (typeof readCommissionRows !== 'function') throw Error('Commission reader unavailable');
+        const summary = await summarizeCommissions(await readCommissionRows(month), month, {
+          stripeSecret:getEnv('STRIPE_SECRET_KEY'),stripeFetch,ecbFetch
+        });
+        return response({source:'rentulo-prod',view:'commissions',month,timezone:PRAGUE,...summary});
+      } catch {
+        console.error('Rentulo Office commission summary unavailable');
+        return response({error:'unavailable'},503);
+      }
+    }
     if (url.searchParams.has('view')) {
       if (url.searchParams.size !== 1 || url.searchParams.get('view') !== 'processes') {
         return response({ error: 'bad_request' }, 400);
