@@ -7,12 +7,13 @@ const vm = require("node:vm");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "nastaveni.html"), "utf8");
 const js = fs.readFileSync(path.join(root, "js", "identity-settings.js"), "utf8");
-const DEFAULT_STATE = { status: "not_started", payoutsReady: false };
+const DEFAULT_STATE = { status: "not_started", payoutsReady: false, consentActive: false, cleanupPending: false, currentConsent: false, manualPending: false };
+const flags = s => ({...DEFAULT_STATE,...s});
 const LINK = "https://verify.didit.me/session/mock-token";
 function element(id) {
   const listeners = new Map(), attributes = new Map(), classes = new Set();
   return {
-    id, textContent: "", hidden: true, disabled: true, dataset: {}, append(child) { child.parentElement = this; },
+    id, textContent: "", hidden: true, disabled: true, checked: false, dataset: {}, append(child) { child.parentElement = this; },
     classList: { toggle(name, flag) { if (flag) classes.add(name); else classes.delete(name); }, contains(name) { return classes.has(name); } },
     setAttribute(name, value) { attributes.set(name, value); }, getAttribute(name) { return attributes.get(name) || null; },
     addEventListener(name, fn) { listeners.set(name, fn); }, emit(name, event = {}) { listeners.get(name)?.(event); }
@@ -20,7 +21,7 @@ function element(id) {
 }
 function harness(options = {}) {
   const events = new Map(), windowEvents = new Map(), elements = new Map([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => [match[1], element(match[1])]));
-  const calls = [], redirects = [], timers = new Map(), history = [], scrolls = [], frames = [];
+  const calls = [], bodies = [], redirects = [], timers = new Map(), history = [], scrolls = [], frames = [];
   const observers = new Set();
   let language = options.language || "cs", state = options.state || DEFAULT_STATE, nextTimer = 0;
   const content = elements.get("settingsContent");
@@ -53,9 +54,16 @@ function harness(options = {}) {
     history: { state: null, replaceState: (_state, _title, url) => history.push(url) },
     addEventListener: (name, fn) => windowEvents.set(name, fn),
     rentuloSupabase: { functions: { invoke: async (name, args) => {
-      calls.push({ name, action: args.body.action });
+      calls.push({ name, action: args.body.action }); bodies.push(JSON.parse(JSON.stringify(args.body)));
       if (args.body.action === "status") {
-        return options.read ? options.read(calls.filter(c => c.action === "status").length) : { data: state };
+        const result = options.read ? options.read(calls.filter(c => c.action === "status").length) : { data: state };
+        return result.data && !options.rawState ? {...result,data:flags(result.data)} : result;
+      }
+      if (["manual","withdraw"].includes(args.body.action)) {
+        if (options.privacyError) return {error:true};
+        const manual=args.body.action==="manual";
+        state=flags({status:manual?"review":state.status==="verified"?"verified":"not_started",payoutsReady:state.payoutsReady,manualPending:manual,cleanupPending:!!state.consentActive});
+        return {data:{result:manual?"manual_requested":"withdrawn"}};
       }
       return options.start ? options.start() : { data: { status: "Not Started", url: LINK } };
     } } }
@@ -71,10 +79,12 @@ function harness(options = {}) {
     } };
   vm.runInNewContext(js, sandbox);
   return {
-    elements, calls, redirects, timers, history, document, scrolls, frames,
+    elements, calls, bodies, redirects, timers, history, document, scrolls, frames,
     async init() { events.get("DOMContentLoaded")?.(); await tick(); flushFrames(); },
     async setContentHidden(hidden) { content.hidden = hidden; notify(content, "hidden"); await tick(); flushFrames(); },
     async click() { elements.get("identitySettingsButton").emit("click"); await tick(); },
+    async consent() { const checkbox=elements.get("identitySettingsConsent");checkbox.checked=true;checkbox.emit("change");await tick(); },
+    async privacy(action) {elements.get(action==="manual"?"identitySettingsManual":"identitySettingsWithdraw").emit("click");await tick();},
     async changeLanguage(value) { language = value; events.get("rentuloLanguageChanged")?.(); await tick(); },
     async show() { document.hidden = false; events.get("visibilitychange")?.(); await tick(); },
     async hide() { document.hidden = true; events.get("visibilitychange")?.(); await tick(); },
@@ -95,7 +105,8 @@ test("identity card is initially hidden, placed before payouts, and uses the exi
   assert.ok(html.indexOf('id="identitySettingsSection"') < html.indexOf('id="connectSettingsSection"'));
   assert.match(html, /<script src="js\/identity-settings\.js"><\/script>/);
   const fragment = html.slice(html.indexOf('id="identitySettingsSection"'), html.indexOf('id="connectSettingsSection"'));
-  assert.equal((fragment.match(/<button\b/g) || []).length, 1);
+  assert.equal((fragment.match(/<button\b/g) || []).length, 3);
+  assert.match(fragment, /id="identitySettingsConsent" type="checkbox" autocomplete="off"/);
   assert.match(fragment, /class="connect-status"/);
 });
 for (const options of [{ target: "prod" }, { href: "https://rentulo.com/nastaveni.html" }, { href: "https://preview.vercel.app/nastaveni.html" }, { supabaseUrl: "https://prod.supabase.co/" }]) {
@@ -116,7 +127,8 @@ for (const [status, label, action] of [
     const h = harness({ state: { status, payoutsReady: false } }); await h.init();
     assert.equal(h.status(), label);
     assert.equal(h.actionHidden(), !action);
-    assert.equal(h.elements.get("identitySettingsButton").disabled, !action);
+    assert.equal(h.elements.get("identitySettingsButton").disabled, true);
+    if (action) { await h.consent(); assert.equal(h.elements.get("identitySettingsButton").disabled,false); }
     if (action) assert.equal(h.buttonLabel(), action);
     else { await h.click(); assert.deepEqual(h.calls.map(x => x.action), ["status"]); }
   });
@@ -125,17 +137,14 @@ test("all five translations switch live and keep the same backend state", async 
   const h = harness({ state: { status: "not_started", payoutsReady: true } }); await h.init();
   const labels = { cs: ["Neověřeno", "Ověřit totožnost"], sk: ["Neoverené", "Overiť totožnosť"], en: ["Not verified", "Verify identity"], de: ["Nicht verifiziert", "Identität verifizieren"], pl: ["Niezweryfikowano", "Zweryfikuj tożsamość"] };
   const stripeNotes = new Set();
-  const testNotes = new Set();
   for (const [lang, [status, action]] of Object.entries(labels)) {
     await h.changeLanguage(lang);
     assert.equal(h.status(), status);
     assert.equal(h.buttonLabel(), action);
     assert.equal(h.elements.get("identitySettingsStripeNote").hidden, false);
     stripeNotes.add(h.elements.get("identitySettingsStripeNote").textContent);
-    testNotes.add(h.elements.get("identitySettingsTestNote").textContent);
   }
   assert.equal(stripeNotes.size, 5);
-  assert.equal(testNotes.size, 5);
   assert.equal(h.calls.length, 1);
 });
 test("verified user does not see the Stripe explanation; name mismatch provides useful instructions", async () => {
@@ -145,16 +154,17 @@ test("verified user does not see the Stripe explanation; name mismatch provides 
   assert.match(h.elements.get("identitySettingsNote").textContent, /Jméno/);
   assert.equal(h.elements.get("identitySettingsStripeNote").hidden, false);
 });
-test("start and resume send only the fixed action and use a validated hosted URL", async () => {
+test("start and resume send explicit consent and use a validated hosted URL", async () => {
   for (const status of ["not_started", "unfinished", "failed"]) {
-    const h = harness({ state: { status, payoutsReady: false } }); await h.init(); await h.click(); await h.click();
+    const h = harness({ state: { status, payoutsReady: false } }); await h.init(); await h.consent(); await h.click(); await h.click();
     assert.deepEqual(h.calls, [{ name: "create-didit-session", action: "status" }, { name: "create-didit-session", action: "start" }]);
     assert.deepEqual(h.redirects, [LINK]);
+    assert.deepEqual(h.bodies[1], {action:"start",consentAccepted:true,consentVersion:"rentulo-biometric-v1-2026-12-02",language:"cs"});
   }
 });
 test("untrusted hosted URL is refused and status is refreshed", async () => {
   const h = harness({ start: () => ({ data: { status: "Not Started", url: "https://verify.didit.me.evil.test/session/token" } }) });
-  await h.init(); await h.click();
+  await h.init(); await h.consent(); await h.click();
   assert.deepEqual(h.redirects, []);
   assert.deepEqual(h.calls.map(c => c.action), ["status", "start", "status"]);
   assert.match(h.elements.get("identitySettingsMessage").textContent, /nepodařilo otevřít/);
@@ -281,3 +291,22 @@ for(const suffix of ["#connectSettingsSection","?connect=return","?connect=refre
     await h.setPayoutStatus("ready");await h.show();assert.equal(h.scrolls.length,1);
   });
 }
+
+
+test("identity settings contain no sandbox-only customer instructions in any language", () => {
+  assert.doesNotMatch(html, /identitySettingsTestNote/);
+  assert.doesNotMatch(js, /identitySettingsTestNote|testNote\s*:/);
+  // Removing test copy must not remove deployment isolation.
+  assert.match(js, /RENTULO_DEPLOY_TARGET !== "test"/);
+  assert.match(js, /vspposovhdgvbeukoivh\.supabase\.co/);
+});
+
+
+test("a fresh verification cannot start before an explicit choice; language change clears it",async()=>{
+  const h=harness();await h.init();assert.equal(h.elements.get("identitySettingsConsent").checked,false);await h.click();assert.deepEqual(h.calls.map(x=>x.action),["status"]);await h.consent();await h.changeLanguage("sk");assert.equal(h.elements.get("identitySettingsConsent").checked,false);await h.consent();await h.click();assert.equal(h.bodies[1].language,"sk");
+});
+test("a saved consent permits resuming without asking a second time",async()=>{const h=harness({state:flags({status:"unfinished",consentActive:true,currentConsent:true})});await h.init();assert.equal(h.elements.get("identitySettingsConsentRow").hidden,true);assert.equal(h.elements.get("identitySettingsButton").disabled,false);await h.click();assert.deepEqual(h.bodies[1],{action:"start"});assert.deepEqual(h.redirects,[LINK]);});
+test("human review is available without checking biometric consent and registers only the request",async()=>{const h=harness();await h.init();assert.equal(h.elements.get("identitySettingsManual").hidden,false);await h.privacy("manual");assert.deepEqual(h.bodies[1],{action:"manual"});assert.equal(h.status(),"Probíhá kontrola");assert.equal(h.actionHidden(),true);assert.match(h.elements.get("identitySettingsPrivacyStatus").textContent,/Žádost/);assert.deepEqual(h.redirects,[]);});
+test("withdrawal remains available after successful verification and shows pending external erasure",async()=>{const h=harness({state:flags({status:"verified",consentActive:true,currentConsent:true})});await h.init();assert.equal(h.elements.get("identitySettingsWithdraw").hidden,false);await h.privacy("withdraw");assert.deepEqual(h.bodies[1],{action:"withdraw"});assert.equal(h.status(),"Ověřeno");assert.match(h.elements.get("identitySettingsPrivacyStatus").textContent,/odstranění/);});
+test("pending erasure blocks new biometric flow but not human review",async()=>{const h=harness({state:flags({cleanupPending:true})});await h.init();assert.equal(h.actionHidden(),true);assert.equal(h.elements.get("identitySettingsManual").hidden,false);await h.consent();await h.click();assert.deepEqual(h.calls.map(x=>x.action),["status"]);});
+test("old backend without privacy flags never enables biometric verification",async()=>{const h=harness({rawState:true,state:{status:"not_started",payoutsReady:false}});await h.init();assert.equal(h.status(),"Stav není dostupný");assert.equal(h.elements.get("identitySettingsConsentRow").hidden,true);});
