@@ -185,6 +185,28 @@
       if (actions[state.status] && state.status !== "error") { messageKey = "openError"; render(); }
     }
   }
+  function scrollToIdentityWhenReady(section) {
+    const content = el("settingsContent");
+    if (!content) return;
+    let observer;
+    function scroll() {
+      if (content.hidden) return;
+      observer?.disconnect();
+      // Settings stay hidden until the profile and language are loaded.
+      // Align once after layout, not on subsequent status refreshes.
+      if (section.hidden) return;
+      window.requestAnimationFrame(() => {
+        if (!content.hidden && !section.hidden && section.getClientRects().length) {
+          section.scrollIntoView({ block: "start", behavior: "instant" });
+        }
+      });
+    }
+    if (content.hidden) {
+      observer = new MutationObserver(scroll);
+      observer.observe(content, { attributes: true, attributeFilter: ["hidden"] });
+    }
+    scroll();
+  }
   function initialize() {
     const section = el("identitySettingsSection");
     if (!section) return;
@@ -199,13 +221,13 @@
         } catch (_) { /* status remains independently available */ }
       })();
       el("identitySettingsReturnLink").addEventListener("click", () => window.rentuloIdentityGate.clearReturn());
-      if (window.location.hash === "#identitySettingsSection") section.scrollIntoView?.({ block: "start" });
     }
     const url = new URL(window.location.href);
-    if (url.searchParams.get("didit") === "return" || url.searchParams.has("verificationSessionId")) {
+    const returningFromDidit = url.searchParams.get("didit") === "return" || url.searchParams.has("verificationSessionId");
+    if (url.hash === "#identitySettingsSection" || returningFromDidit) scrollToIdentityWhenReady(section);
+    if (returningFromDidit) {
       // Parameters identify a navigation, never an identity result.
       returnChecks = 5;
-      section.scrollIntoView?.({ block: "start" });
       ["didit", "verificationSessionId", "status"].forEach((key) => url.searchParams.delete(key));
       window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
     }
