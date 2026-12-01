@@ -117,3 +117,21 @@ Rozlišujeme: **(a)** kontakty potrebné iba na realizáciu prenájmu, **(b)** n
 - [Rím I – nariadenie (ES) č. 593/2008, najmä čl. 6](https://eur-lex.europa.eu/eli/reg/2008/593/oj)
 
 Tento dokument je **interné schválenie pravidiel a postup ich technického vykonávania**; sám osebe nie je potvrdením úplného právneho súladu ani dokončenia všetkých integračných kontrol.
+
+
+## Doplnenie 1. 12. 2026 – identita a biometrika Didit (finálne predspúšťacie znenie V1.0 – návrh)
+
+| Kategória | Navrhovaná lehota a postup |
+|---|---|
+| Relácia Didit (doklad, selfie, liveness, výsledky, šablóna) | Jeden mesiac podľa konfigurácie aplikácie; pri dôvode vymazať skôr. Face template retention OFF. Pri DSAR/odvolaní preveriť výmaz všetkých príslušných relácií a prípadnej šablóny/person profilu, nie iba poslednej relácie. |
+| Aktuálny dôkaz overenia v Rentulo | Minimalizovaný výsledok, väzba na účet a metóda počas používania platného overenia. Po ukončení účtu alebo zneplatnení posúdiť konkrétnu nevyhnutnosť ďalšieho uchovania, obvykle najviac 3 roky od posledného relevantného právneho vzťahu. |
+| Dôkaz biometrického súhlasu | Serverom preukázaný čas, verzia presného znenia, jazyk, stav, väzba na reláciu, prípadné odvolanie. Po dobu spracúvania a následne iba nevyhnutne na preukázanie súladu/ochranu nárokov, spravidla najviac 3 roky po ukončení relevantného vzťahu. Pri neúspešnom pokuse preveriť zbytočné údaje do 1 mesiaca po definitívnom uzavretí; zachovať iba osobitne odôvodnený dôkaz. |
+| Ručná kontrola | Bez ukladaných snímok a videozáznamu; minimálny záznam o kontrole, osobe posudzovateľa, čase, výsledku a dôvode. Rovnaké retenčné pravidlo ako pre platné overenie. |
+| Dôkaz výmazu a DSAR | Evidovať minimum: čas žiadosti, identifikáciu prípadu, vykonanie, odpoveď/ potvrdenie poskytovateľa a právny dôvod prípadnej výnimky. Nepreberať raw payload, doklad ani selfie do záznamu. |
+
+### Prevádzkový postup výmazu
+
+- TEST relácia S-0014 bola 1. 12. 2026 odstránená v Didit; konzola potvrdila aj odstránenie šablóny. Už doručené webhooky tým nie sú vymazané; neprezentovať výmaz jednej relácie ako úplný výmaz osoby.
+- Na žiadosť alebo pri ukončení účtu autentizovať žiadateľa a zaznamenať prípad podľa existujúceho DSAR procesu. V konzole Didit v správnej aplikácii vyhľadať všetky relácie používateľa podľa stabilnej serverovej vendor referencie, skontrolovať prípadné zachované šablóny, bloklist a profil. Vykonať potrebný výmaz (pri práve na výmaz použiť príslušný privacy erasure postup), overiť potvrdenie a zapísať výsledok. Rozlíšiť účtovné/právne záznamy Rentulo, nezávislé spracovanie poskytovateľa a jednotlivé odôvodnené výnimky.
+- **Technický nedostatok súčasného TEST:** `didit_verification_sessions` eviduje iba jednu aktuálnu reláciu na účet. Pri novom pokuse, zmene mena alebo deaktivácii sa lokálny záznam môže odstrániť, ale údaje v Didit tým nezmiznú. Pred LIVE zabezpečiť spoľahlivú väzbu na všetky relácie a povinný proces overenia externého výmazu pred stratou identifikátora. Nevytvárať automatický výmaz, ktorý obíde právne pozastavenie alebo finančné povinnosti.
+- Všetky uvedené lehoty sú návrh na schválenie, nie potvrdenie aktívneho cron čistenia. Overiť ich reálne vykonávanie a evidenciu. Existujúce pravidlá finančnej a zmluvnej retencie ani automatické mazacie brány týmto balíkom nemeníme.

@@ -128,3 +128,38 @@ Pozor: hranica je kontrolná pomôcka; zákonný okamih začiatku lehoty sa via�
 
 - GDPR čl. 12, 30, 33–35, 37: https://eur-lex.europa.eu/eli/reg/2016/679/oj
 - DSA čl. 16, 17, 19–20: https://eur-lex.europa.eu/eli/reg/2022/2065/oj
+
+
+## Doplnenie 1. 12. 2026 – register spracovania overovania totožnosti (finálne predspúšťacie znenie V1.0 – návrh)
+
+**Stav:** právny a prevádzkový návrh pre pripravovaný release. Nie je potvrdením GDPR súladu ani aktivácie LIVE.
+
+| Položka | Návrh / skutočný TEST stav |
+|---|---|
+| Účel | Jednorazové overenie totožnosti a veku 18+ pred novou rezerváciou alebo zverejnením/aktiváciou ponuky, ochrana pred zneužitím účtov a podvodmi. Stripe Connect je samostatná podmienka výplat prenajímateľa. |
+| Prevádzkovateľ | EBBI s. r. o., kontakt `policy@rentulo.com`. |
+| Dotknuté osoby | Registrovaní používatelia, ktorí chcú ponúkať alebo požičiavať veci; prípadne osoby s neúspešným overením alebo žiadosťou o preskúmanie. |
+| Kategórie údajov | Doklad a údaje z dokladu, vek, selfie/živostné snímky, biometrická šablóna, výsledok porovnania, IP a zariadenie, bezpečnostné signály; minimalizované údaje súhlasu a výsledku. |
+| Právny základ | Návrh čl. 6 ods. 1 písm. f GDPR pre potrebnú nebiometrickú kontrolu a prevenciu podvodov (dokončiť LIA); čl. 6 ods. 1 písm. a a čl. 9 ods. 2 písm. a pre dobrovoľnú biometrickú cestu. Vyhodnotiť čl. 22 vzhľadom na blokovanie funkcií. |
+| Príjemcovia | Didit podľa DPA, jeho subprocesori, oprávnená podpora EBBI; minimalizovaný stav v Supabase. Žiadny doklad ani selfie sa nezobrazuje iným používateľom. |
+| Prenosy | Hlavná infraštruktúra Didit: AWS Írsko. Prevádzkové údaje ďalším subprocesorom aj mimo EHP; pozri maticu DPA a skutočný účet. |
+| Lehoty | Pozri `BOD02_GDPR_RETENCNA_POLITIKA_V1.md`, doplnenie z 1. 12. 2026. |
+| Opatrenia | Oddelenie TEST/PROD, RLS a serverové RPC, podpísaný webhook, kontrola session/workflow a používateľa, kontrola mena a veku, minimalizované výstupy; žiadne ukladané doklady/selfie v DB. |
+| Vlastník procesu | EBBI musí určiť konkrétnu zodpovednú osobu pred prvým LIVE overením, s oprávnením vykonávať individuálnu kontrolu, vybaviť námietku a vymazať údaje u poskytovateľa. |
+
+### Evidencia právnych verzií a súhlasov
+
+- Pôvodné znenie V1.0 s uvedenou účinnosťou 1. 12. 2026 zostáva v Git histórii (predspúšťacie snapshoty TEST `f2e111a`, PROD `c44a34a2fd3f326cc1ec955236eeba98e7b44105`). Finálne predspúšťacie znenie zostáva V1.0 s plánovaným dátumom 2. 12. 2026, ktorý sa musí potvrdiť podľa skutočnej účinnosti. Ak sa termín posunie, upraviť všetky jazyky a dátum pred účinnosťou. Pri reálnom prenájme zachovať presné vtedy platné znenie z príslušného nasadenia, aj keď má rovnaké číslo verzie.
+- Registračný kontrakt a evidencia `gdpr_terms_acceptances` V1.0 zostávajú nezmenené. Nepotrebujeme nový SQL skript na zmenu čísla verzie. Pred nasadením zaarchivovať presné jazykové znenia a commit; zaznamenať skutočný čas účinnosti/nasadenia a podľa neho aj dôkazy o prijatí. Ak nie je jasné, ktoré znenie bolo prijaté, nepredpokladať prijatie nového znenia.
+- Pred zmenou podmienok existujúcim účtom oznámiť nové znenie; pri účtoch používaných na LIVE test zabezpečiť preukázateľné potvrdenie finálneho znenia pred novými úkonmi. Dôkaz zachytiť samostatne s dátumom, jazykom a identifikáciou presného znenia, napríklad archivovaným potvrdením účtu v existujúcom internom registri, bez zmeny starého záznamu. Staré potvrdenie 1.0 nepreukazuje prijatie nového znenia 1.0. Spôsob oznámenia a potvrdenia musí zodpovedať právnym požiadavkám.
+- Biometrický súhlas je samostatný. Registrácia a `gdpr_terms_acceptances` ho nepreukazujú. Didit umožňuje vlastný informovaný súhlas v Rentulo s časom a verziou, alebo súhlas v hostovanom toku; vybrať jednu skutočne funkčnú cestu. Pri hostovanom súhlase preveriť polia `decision.biometric_consent` zo serverového podpisovaného webhooku/decision API. Pred výmazom relácie evidovať iba potrebný čas, verziu presného znenia, jazyk, stav a väzbu na reláciu, nie surové biometrické údaje. Pri chýbajúcom dôkaze neschváliť biometrický výsledok. Technická evidencia a kontrola sú zatiaľ blokátor LIVE.
+
+### Individuálne overenie a ľudské preskúmanie – prevádzkový návrh
+
+1. Žiadosť prijíma `policy@rentulo.com` z e-mailu účtu; autentizovať vlastníctvo účtu primerane a evidovať prijatie, dôvod, termín a vybavenie v existujúcom internom registri/prípade. Nežiadať kópiu dokladu bežným e-mailom.
+2. Ponúknuť bezplatnú alternatívu bez automatického biometrického porovnávania, v dostupnom jazyku (napr. dohodnutý bezpečný živý videohovor bez záznamu alebo osobná kontrola). Oprávnený človek vizuálne kontroluje originálny doklad, zhodu mena, vek 18+, platnosť a prítomnosť jeho držiteľa, bez vytvárania biometrickej šablóny alebo ukladania obrazov dokladu. Pri pochybnostiach vyžiadať bezpečnejšie overenie, nie svojvoľne schváliť.
+3. Evidovať iba nevyhnutný výsledok, metódu, dátum, oprávneného posudzovateľa, dôvod, referenciu na účet a oznámenie výsledku. Používateľ musí mať možnosť doplniť stanovisko alebo napadnúť rozhodnutie. Výsledok musí mať rovnaký účinok na existujúce brány ponuky/rezervácie ako riadne overenie Didit. Nevytvárať fiktívny Didit záznam, ani priamo ručne neprepisovať `is_verified` na obídenie brán.
+4. Pred prvým LIVE overením dokončiť dôveryhodný serverový zápis ľudského výsledku, ochranu pred samoschválením, zneplatnenie pri zmene mena/deaktivácii, ochranu pri paralelnom webhooku a úspešný TEST. Alternatíva musí byť prakticky dostupná bez neprimeranej nevýhody, nie iba odkaz na e-mail.
+5. Pri odmietnutí/odvolaní súhlasu neposudzovať odmietnutie ako podvod; zastaviť ďalšie biometrické spracovanie, posúdiť výmaz a existujúci minimálny dôkaz overenia, vybaviť bezpečnú alternatívu a nezasahovať do už vzniknutých záväzkov.
+
+**Blokátor LIVE:** reálne funkčná alternatíva, evidencia súhlasu a preukázateľný postup výmazu nie sú nasadené týmto textovým balíkom.

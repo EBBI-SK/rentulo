@@ -14,7 +14,7 @@
       reviewNote: "Výsledek zatím není potvrzený. Stav se aktualizuje automaticky.",
       failedNote: "Ověření nebylo úspěšně dokončeno. Můžete jej zkusit znovu.",
       nameNote: "Jméno v osobních údajích se neshoduje s ověřeným dokladem. Zkontrolujte své údaje a zkuste ověření znovu.",
-      stripeNote: "Stripe ověřuje údaje potřebné pro výplaty. Didit samostatně ověřuje totožnost a plnoletost pro nabízení i půjčování věcí. Proto je toto ověření potřeba i při nastavených výplatách.",
+      stripeNote: "Stripe ověřuje údaje potřebné pro výplaty. Ověření totožnosti a plnoletosti pro Rentulo je samostatnou podmínkou i při nastavených výplatách.",
       loadError: "Stav ověření se nepodařilo načíst. Zkuste to prosím znovu.", openError: "Ověření se nepodařilo otevřít. Zkuste to prosím znovu."
     },
     sk: {
@@ -26,7 +26,7 @@
       reviewNote: "Výsledok zatiaľ nie je potvrdený. Stav sa aktualizuje automaticky.",
       failedNote: "Overenie nebolo úspešne dokončené. Môžete ho skúsiť znova.",
       nameNote: "Meno v osobných údajoch sa nezhoduje s overeným dokladom. Skontrolujte svoje údaje a skúste overenie znova.",
-      stripeNote: "Stripe overuje údaje potrebné na výplaty. Didit samostatne overuje totožnosť a plnoletosť na ponúkanie aj požičiavanie vecí. Preto je toto overenie potrebné aj pri nastavených výplatách.",
+      stripeNote: "Stripe overuje údaje potrebné na výplaty. Overenie totožnosti a plnoletosti pre Rentulo je samostatnou podmienkou aj pri nastavených výplatách.",
       loadError: "Stav overenia sa nepodarilo načítať. Skúste to znova.", openError: "Overenie sa nepodarilo otvoriť. Skúste to znova."
     },
     en: {
@@ -38,7 +38,7 @@
       reviewNote: "The result has not been confirmed yet. The status updates automatically.",
       failedNote: "Verification was not completed successfully. You can try again.",
       nameNote: "The name in your personal details does not match the verified document. Check your details and try verification again.",
-      stripeNote: "Stripe checks the information required for payouts. Didit separately verifies your identity and age for listing and renting items. This verification is therefore required even when payouts are set up.",
+      stripeNote: "Stripe checks the information required for payouts. Rentulo identity and adulthood verification is a separate requirement even when payouts are set up.",
       loadError: "The verification status could not be loaded. Please try again.", openError: "Verification could not be opened. Please try again."
     },
     de: {
@@ -50,7 +50,7 @@
       reviewNote: "Das Ergebnis ist noch nicht bestätigt. Der Status wird automatisch aktualisiert.",
       failedNote: "Die Prüfung wurde nicht erfolgreich abgeschlossen. Sie können es erneut versuchen.",
       nameNote: "Der Name in Ihren persönlichen Daten stimmt nicht mit dem geprüften Ausweis überein. Prüfen Sie Ihre Angaben und versuchen Sie es erneut.",
-      stripeNote: "Stripe prüft die für Auszahlungen erforderlichen Angaben. Didit prüft Ihre Identität und Volljährigkeit für das Anbieten und Mieten von Gegenständen separat. Diese Prüfung ist daher auch bei eingerichteten Auszahlungen erforderlich.",
+      stripeNote: "Stripe prüft die für Auszahlungen erforderlichen Angaben. Die Identitäts- und Volljährigkeitsprüfung für Rentulo ist eine gesonderte Voraussetzung auch bei eingerichteten Auszahlungen.",
       loadError: "Der Prüfstatus konnte nicht geladen werden. Bitte versuchen Sie es erneut.", openError: "Die Prüfung konnte nicht geöffnet werden. Bitte versuchen Sie es erneut."
     },
     pl: {
@@ -62,7 +62,7 @@
       reviewNote: "Wynik nie został jeszcze potwierdzony. Status aktualizuje się automatycznie.",
       failedNote: "Weryfikacja nie została pomyślnie ukończona. Możesz spróbować ponownie.",
       nameNote: "Imię i nazwisko w danych osobowych nie zgadzają się ze zweryfikowanym dokumentem. Sprawdź dane i spróbuj ponownie.",
-      stripeNote: "Stripe sprawdza dane potrzebne do wypłat. Didit osobno weryfikuje tożsamość i pełnoletność na potrzeby oferowania i wypożyczania przedmiotów. Ta weryfikacja jest więc konieczna również po skonfigurowaniu wypłat.",
+      stripeNote: "Stripe sprawdza dane potrzebne do wypłat. Potwierdzenie tożsamości i pełnoletności dla Rentulo jest odrębnym warunkiem również po skonfigurowaniu wypłat.",
       loadError: "Nie udało się wczytać statusu weryfikacji. Spróbuj ponownie.", openError: "Nie udało się otworzyć weryfikacji. Spróbuj ponownie."
     }
   };
