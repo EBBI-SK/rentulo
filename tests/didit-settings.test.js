@@ -20,14 +20,31 @@ function element(id) {
 }
 function harness(options = {}) {
   const events = new Map(), windowEvents = new Map(), elements = new Map([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => [match[1], element(match[1])]));
-  const calls = [], redirects = [], timers = new Map(), history = [];
-  let language = options.language || "cs", state = options.state || DEFAULT_STATE, observer, nextTimer = 0;
+  const calls = [], redirects = [], timers = new Map(), history = [], scrolls = [], frames = [];
+  const observers = new Set();
+  let language = options.language || "cs", state = options.state || DEFAULT_STATE, nextTimer = 0;
+  const content = elements.get("settingsContent");
+  const section = elements.get("identitySettingsSection");
+  content.hidden = options.contentHidden !== false;
+  section.getClientRects = () => content.hidden || section.hidden || options.noLayout ? [] : [{}];
+  section.scrollIntoView = ({ block, behavior }) => {
+    assert.equal(content.hidden, false);
+    assert.equal(section.hidden, false);
+    scrolls.push({ block, behavior });
+  };
+  function notify(target, attribute) {
+    for (const observer of [...observers]) {
+      if (observer.target === target && observer.attributes.includes(attribute)) observer.callback();
+    }
+  }
+  function flushFrames() { while (frames.length) frames.shift()(); }
   const location = new URL(options.href || "https://rentulo.eu/nastaveni.html");
   location.assign = (url) => redirects.push(url);
   const document = { hidden: false, getElementById: (id) => elements.get(id) || null,
     addEventListener: (name, fn) => events.set(name, fn) };
   const window = {
     location, getRentuloLanguage: () => language,
+    requestAnimationFrame: fn => frames.push(fn),
     history: { state: null, replaceState: (_state, _title, url) => history.push(url) },
     addEventListener: (name, fn) => windowEvents.set(name, fn),
     rentuloSupabase: { functions: { invoke: async (name, args) => {
@@ -42,17 +59,22 @@ function harness(options = {}) {
   const sandbox = { URL, window, document, getCurrentSupabaseUser: async () => options.user || null, RENTULO_DEPLOY_TARGET: options.target || "test",
     SUPABASE_URL: options.supabaseUrl || "https://vspposovhdgvbeukoivh.supabase.co/",
     setTimeout: (fn, delay) => { const id = ++nextTimer; timers.set(id, { fn, delay }); return id; },
-    clearTimeout: (id) => timers.delete(id), MutationObserver: class { constructor(cb) { observer = cb; } observe() {} } };
+    clearTimeout: (id) => timers.delete(id), MutationObserver: class {
+      constructor(callback) { this.callback = callback; }
+      observe(target, options) { this.target = target; this.attributes = options.attributeFilter; observers.add(this); }
+      disconnect() { observers.delete(this); }
+    } };
   vm.runInNewContext(js, sandbox);
   return {
-    elements, calls, redirects, timers, history, document,
-    async init() { events.get("DOMContentLoaded")?.(); await tick(); },
+    elements, calls, redirects, timers, history, document, scrolls, frames,
+    async init() { events.get("DOMContentLoaded")?.(); await tick(); flushFrames(); },
+    async setContentHidden(hidden) { content.hidden = hidden; notify(content, "hidden"); await tick(); flushFrames(); },
     async click() { elements.get("identitySettingsButton").emit("click"); await tick(); },
     async changeLanguage(value) { language = value; events.get("rentuloLanguageChanged")?.(); await tick(); },
     async show() { document.hidden = false; events.get("visibilitychange")?.(); await tick(); },
     async hide() { document.hidden = true; events.get("visibilitychange")?.(); await tick(); },
     async fireTimer() { const first = timers.entries().next().value; assert.ok(first); const [id, timer] = first; timers.delete(id); timer.fn(); await tick(); },
-    async saveProfile() { elements.get("saveProfileButton").setAttribute("aria-busy", "false"); observer?.(); await tick(); },
+    async saveProfile() { const button = elements.get("saveProfileButton"); button.setAttribute("aria-busy", "false"); notify(button, "aria-busy"); await tick(); },
     setState(value) { state = value; },
     status() { return elements.get("identitySettingsStatus").textContent; },
     actionHidden() { return elements.get("identitySettingsAction").hidden; },
@@ -181,4 +203,40 @@ test("return link appears only for an account-bound continuation and never submi
   const ordinary = harness({ user: { id }, gate: { readReturn: () => null, clearReturn() {} } });
   await ordinary.init();
   assert.equal(ordinary.elements.get("identitySettingsReturn").hidden, true);
+});
+
+
+test("identity anchor waits for settings to become visible and aligns only once", async () => {
+  const h = harness({ href: "https://rentulo.eu/nastaveni.html#identitySettingsSection" });
+  await h.init();
+  assert.deepEqual(h.scrolls, []);
+  await h.setContentHidden(true); // failed load; a retry may reveal the page later
+  assert.deepEqual(h.scrolls, []);
+  await h.setContentHidden(false);
+  assert.deepEqual(h.scrolls, [{ block: "start", behavior: "instant" }]);
+  await h.setContentHidden(true); await h.setContentHidden(false);
+  await h.saveProfile(); await h.changeLanguage("sk"); await h.show();
+  assert.equal(h.scrolls.length, 1);
+});
+test("Didit callback without an anchor aligns after settings load", async () => {
+  const h = harness({ href: "https://rentulo.eu/nastaveni.html?didit=return&status=Approved" });
+  await h.init(); assert.deepEqual(h.scrolls, []);
+  await h.setContentHidden(false);
+  assert.equal(h.scrolls.length, 1);
+  assert.deepEqual(h.history, ["/nastaveni.html"]);
+  await h.fireTimer(); assert.equal(h.scrolls.length, 1);
+});
+test("an already visible settings page aligns once, ordinary visits do not", async () => {
+  const h = harness({ href: "https://rentulo.eu/nastaveni.html#identitySettingsSection", contentHidden: false });
+  await h.init(); assert.equal(h.scrolls.length, 1);
+  const ordinary = harness({ contentHidden: false }); await ordinary.init();
+  await ordinary.setContentHidden(true); await ordinary.setContentHidden(false);
+  assert.deepEqual(ordinary.scrolls, []);
+});
+test("identity anchor does not scroll to a hidden or deactivated card", async () => {
+  const h = harness({ href: "https://rentulo.eu/nastaveni.html#identitySettingsSection" });
+  await h.init(); h.elements.get("identitySettingsSection").hidden = true;
+  await h.setContentHidden(false); assert.deepEqual(h.scrolls, []);
+  const noLayout = harness({ href: "https://rentulo.eu/nastaveni.html#identitySettingsSection", contentHidden: false, noLayout: true });
+  await noLayout.init(); assert.deepEqual(noLayout.scrolls, []);
 });
