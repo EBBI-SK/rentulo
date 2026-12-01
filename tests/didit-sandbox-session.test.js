@@ -20,7 +20,7 @@ function response(data, status = 200) { return new Response(JSON.stringify(data)
 async function setup(options = {}) {
   const { createDiditSessionHandler } = await load;
   const calls = [];
-  const env = { SUPABASE_URL: `${BASE}/`, SUPABASE_ANON_KEY: "test-anon", DIDIT_API_KEY: "sk_test_mock", DIDIT_WORKFLOW_ID: WORKFLOW_ID, ...options.env };
+  const env = { SUPABASE_URL: `${BASE}/`, SUPABASE_ANON_KEY: "test-anon", SUPABASE_SERVICE_ROLE_KEY: "test-service-role", DIDIT_API_KEY: "sk_test_mock", DIDIT_WORKFLOW_ID: WORKFLOW_ID, ...options.env };
   const handle = createDiditSessionHandler({
     getEnv: (key) => env[key],
     request: async (target, init) => {
@@ -32,6 +32,7 @@ async function setup(options = {}) {
         if (options.networkError) throw new Error("mock secret must not escape");
         return response(options.session ?? SESSION, options.upstreamStatus ?? 201);
       }
+      if (url === `${BASE}/rest/v1/rpc/register_didit_test_session`) return response(options.registration ?? "registered", options.registrationStatus ?? 200);
       throw new Error("Unexpected endpoint");
     },
   });
@@ -79,12 +80,12 @@ test("inactive, missing, unrelated and already verified profiles are refused", a
     const s = await setup({ profiles }); assert.equal((await s.send()).status, status); assert.equal(s.calls.length, 2);
   }
 });
-test("session creation uses server configuration and authenticated account only; no private fields or writes", async () => {
+test("session creation binds provider session to authenticated account before returning the URL", async () => {
   const s = await setup();
   const r = await s.send({ body: JSON.stringify({ user_id: SESSION_ID, workflow_id: SESSION_ID, callback: "https://evil.test", language: "xx", sandbox_scenario: "anything" }) });
   assert.equal(r.status, 200); assert.equal(r.headers.get("cache-control"), "no-store");
   assert.deepEqual(await r.json(), { session_id: SESSION_ID, url: URL, status: "Not Started" });
-  assert.equal(s.calls.length, 3);
+  assert.equal(s.calls.length, 4);
   assert.equal(s.calls[0].init.headers.Authorization, "Bearer user-jwt");
   assert.equal(s.calls[1].init.headers.Authorization, "Bearer user-jwt");
   const profileUrl = new globalThis.URL(s.calls[1].url);
@@ -94,7 +95,9 @@ test("session creation uses server configuration and authenticated account only;
   assert.equal(s.calls[2].init.headers.Authorization, undefined);
   assert.equal(s.calls[2].init.redirect, "error");
   assert.deepEqual(JSON.parse(s.calls[2].init.body), { workflow_id: WORKFLOW_ID, vendor_data: `rentulo-test:${USER_ID}`, callback: "https://rentulo.eu/nastaveni.html" });
-  assert.deepEqual(s.calls.map(({init}) => init.method || "GET"), ["GET", "GET", "POST"]);
+  assert.equal(s.calls[3].init.headers.Authorization, "Bearer test-service-role");
+  assert.deepEqual(JSON.parse(s.calls[3].init.body), { p_user_id: USER_ID, p_session_id: SESSION_ID, p_workflow_id: WORKFLOW_ID });
+  assert.deepEqual(s.calls.map(({init}) => init.method || "GET"), ["GET", "GET", "POST", "POST"]);
 });
 test("language-prefixed hosted verification URL is accepted", async () => {
   const s = await setup({ session: { ...SESSION, url: "https://verify.didit.me/sk/session/mock-token" } });
@@ -120,4 +123,24 @@ test("provider errors and network errors do not leak upstream details", async ()
   assert.deepEqual(await (await a.send()).json(), { error: "DIDIT_SESSION_CREATE_FAILED" });
   const b = await setup({ networkError: true });
   assert.deepEqual(await (await b.send()).json(), { error: "SESSION_SERVICE_UNAVAILABLE" });
+});
+
+
+test("registration failure never exposes the hosted verification URL", async () => {
+  const s = await setup({ registrationStatus: 500 });
+  assert.deepEqual(await (await s.send()).json(), { error: "SESSION_REGISTRATION_FAILED" });
+});
+test("reused unfinished session can be returned without resetting its evidence", async () => {
+  const s = await setup({ registration: "existing" });
+  assert.equal((await s.send()).status, 200);
+});
+test("review-pending or unavailable account does not return a verification URL", async () => {
+  for (const [registration, code] of [["review_pending", "VERIFICATION_IN_REVIEW"], ["account_unavailable", "ACCOUNT_UNAVAILABLE"]]) {
+    const s = await setup({ registration }); const r = await s.send();
+    assert.equal(r.status, 409); assert.deepEqual(await r.json(), { error: code });
+  }
+});
+test("completed provider session cannot be reused as a fresh registration", async () => {
+  const s = await setup({ session: { ...SESSION, status: "Approved" } });
+  assert.equal((await s.send()).status, 502); assert.equal(s.calls.length, 3);
 });

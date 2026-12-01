@@ -17,9 +17,8 @@ function isVerificationLink(value) {
 }
 
 /**
- * Sandbox connection only. No verification decision or profile is written here.
- * Do not enable a user-facing verification flow until session persistence,
- * authenticated decisions, consent and the alternative verification path are ready.
+ * Sandbox connection only. Register the trusted session before exposing its URL.
+ * Do not enable the user-facing verification flow before the legal and consent review.
  * @param {{getEnv: (name: string) => string | undefined, request: typeof fetch}} deps
  */
 export function createDiditSessionHandler({ getEnv, request }) {
@@ -43,10 +42,11 @@ export function createDiditSessionHandler({ getEnv, request }) {
     const apiKey = (getEnv("DIDIT_API_KEY") || "").trim();
     const workflowId = (getEnv("DIDIT_WORKFLOW_ID") || "").trim();
     const anonKey = (getEnv("SUPABASE_ANON_KEY") || "").trim();
+    const serviceKey = (getEnv("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
 
     // Both independent guards must pass, even if accidentally deployed elsewhere.
     if (supabaseUrl !== TEST_SUPABASE_URL) return fail(403, "TEST_ONLY");
-    if (!apiKey.startsWith("sk_test_") || !UUID.test(workflowId) || !anonKey) {
+    if (!apiKey.startsWith("sk_test_") || !UUID.test(workflowId) || !anonKey || !serviceKey) {
       return fail(503, "SANDBOX_CONFIGURATION_REQUIRED");
     }
     if (origin && !TEST_ORIGINS.has(origin)) return fail(403, "ORIGIN_NOT_ALLOWED");
@@ -57,7 +57,8 @@ export function createDiditSessionHandler({ getEnv, request }) {
     if (!/^Bearer\s+\S+$/i.test(authorization)) return fail(401, "UNAUTHORIZED");
 
     // The calling user's JWT is checked by Auth and reused under existing RLS.
-    // No service-role key and no client-supplied user, workflow, URL or scenario.
+    // No client-supplied user, workflow, URL or scenario.
+    // Use the service role only for the server-owned session registration.
     const userHeaders = { apikey: anonKey, Authorization: authorization, Accept: "application/json" };
     try {
       const auth = await request(`${supabaseUrl}/auth/v1/user`, {
@@ -99,10 +100,24 @@ export function createDiditSessionHandler({ getEnv, request }) {
       if (!session || !UUID.test(session.session_id || "") ||
           session.vendor_data !== vendorData || session.workflow_id !== workflowId ||
           (session.session_kind != null && session.session_kind !== "user") ||
-          typeof session.status !== "string" || !session.status || session.status.length > 64 ||
+          !["Not Started", "In Progress", "Awaiting User", "Resubmitted"].includes(session.status) ||
           !isVerificationLink(session.url)) {
         return fail(502, "DIDIT_RESPONSE_INVALID");
       }
+      // Persist only the binding, never the hosted URL/token or provider data.
+      // Fail closed if the profile was deactivated or verified in the meantime.
+      const registered = await request(`${supabaseUrl}/rest/v1/rpc/register_didit_test_session`, {
+        method: "POST",
+        headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json", Accept: "application/json" },
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({ p_user_id: actor.id, p_session_id: session.session_id, p_workflow_id: workflowId }),
+      });
+      if (!registered.ok) return fail(503, "SESSION_REGISTRATION_FAILED");
+      const outcome = await registered.json();
+      if (outcome === "review_pending") return fail(409, "VERIFICATION_IN_REVIEW");
+      if (outcome === "account_unavailable") return fail(409, "ACCOUNT_UNAVAILABLE");
+      if (outcome !== "registered" && outcome !== "existing") return fail(503, "SESSION_REGISTRATION_FAILED");
       // The hosted URL contains an access token. Return it only to its authenticated
       // caller. Never log it, the API key, the full response or identity data.
       return json({ session_id: session.session_id, url: session.url, status: session.status });
