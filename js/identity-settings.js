@@ -7,62 +7,62 @@
   const COPY = {
     cs: {
       title: "Ověření totožnosti",
-      description: "Pro půjčování věcí od ostatních uživatelů je potřeba jednorázově ověřit vaši totožnost a plnoletost.",
+      description: "Pro nabízení a půjčování věcí je potřeba jednorázově ověřit vaši totožnost a plnoletost.",
       testNote: "Testovací režim: používejte pouze ukázkové údaje. Skutečné doklady a selfie zatím neposílejte.",
       statusLabel: "Stav", loading: "Načítám stav…", not_started: "Neověřeno", unfinished: "Nedokončeno", review: "Probíhá kontrola", verified: "Ověřeno", failed: "Ověření neúspěšné", error: "Stav není dostupný",
       start: "Ověřit totožnost", resume: "Pokračovat v ověření", retry: "Zkusit znovu", reload: "Načíst stav znovu", opening: "Otevírám Didit…",
       reviewNote: "Výsledek zatím není potvrzený. Stav se aktualizuje automaticky.",
       failedNote: "Ověření nebylo úspěšně dokončeno. Můžete jej zkusit znovu.",
       nameNote: "Jméno v osobních údajích se neshoduje s ověřeným dokladem. Zkontrolujte své údaje a zkuste ověření znovu.",
-      stripeNote: "Stripe ověřuje údaje potřebné pro výplaty. Didit samostatně ověřuje totožnost a plnoletost pro půjčování věcí. Proto je toto ověření potřeba i při nastavených výplatách.",
+      stripeNote: "Stripe ověřuje údaje potřebné pro výplaty. Didit samostatně ověřuje totožnost a plnoletost pro nabízení i půjčování věcí. Proto je toto ověření potřeba i při nastavených výplatách.",
       loadError: "Stav ověření se nepodařilo načíst. Zkuste to prosím znovu.", openError: "Ověření se nepodařilo otevřít. Zkuste to prosím znovu."
     },
     sk: {
       title: "Overenie totožnosti",
-      description: "Na požičiavanie vecí od ostatných používateľov je potrebné jednorazovo overiť vašu totožnosť a plnoletosť.",
+      description: "Na ponúkanie a požičiavanie vecí je potrebné jednorazovo overiť vašu totožnosť a plnoletosť.",
       testNote: "Testovací režim: používajte iba ukážkové údaje. Skutočné doklady a selfie zatiaľ neposielajte.",
       statusLabel: "Stav", loading: "Načítavam stav…", not_started: "Neoverené", unfinished: "Nedokončené", review: "Prebieha kontrola", verified: "Overené", failed: "Overenie neúspešné", error: "Stav nie je dostupný",
       start: "Overiť totožnosť", resume: "Pokračovať v overení", retry: "Skúsiť znova", reload: "Načítať stav znova", opening: "Otváram Didit…",
       reviewNote: "Výsledok zatiaľ nie je potvrdený. Stav sa aktualizuje automaticky.",
       failedNote: "Overenie nebolo úspešne dokončené. Môžete ho skúsiť znova.",
       nameNote: "Meno v osobných údajoch sa nezhoduje s overeným dokladom. Skontrolujte svoje údaje a skúste overenie znova.",
-      stripeNote: "Stripe overuje údaje potrebné na výplaty. Didit samostatne overuje totožnosť a plnoletosť na požičiavanie vecí. Preto je toto overenie potrebné aj pri nastavených výplatách.",
+      stripeNote: "Stripe overuje údaje potrebné na výplaty. Didit samostatne overuje totožnosť a plnoletosť na ponúkanie aj požičiavanie vecí. Preto je toto overenie potrebné aj pri nastavených výplatách.",
       loadError: "Stav overenia sa nepodarilo načítať. Skúste to znova.", openError: "Overenie sa nepodarilo otvoriť. Skúste to znova."
     },
     en: {
       title: "Identity verification",
-      description: "To rent items from other users, you need to verify your identity and confirm that you are at least 18 once.",
+      description: "To list and rent items, you need to verify your identity and confirm that you are at least 18 once.",
       testNote: "Test mode: use sample data only. Do not submit real identity documents or selfies yet.",
       statusLabel: "Status", loading: "Loading status…", not_started: "Not verified", unfinished: "Incomplete", review: "Under review", verified: "Verified", failed: "Verification unsuccessful", error: "Status unavailable",
       start: "Verify identity", resume: "Continue verification", retry: "Try again", reload: "Reload status", opening: "Opening Didit…",
       reviewNote: "The result has not been confirmed yet. The status updates automatically.",
       failedNote: "Verification was not completed successfully. You can try again.",
       nameNote: "The name in your personal details does not match the verified document. Check your details and try verification again.",
-      stripeNote: "Stripe checks the information required for payouts. Didit separately verifies your identity and age for renting items. This verification is therefore required even when payouts are set up.",
+      stripeNote: "Stripe checks the information required for payouts. Didit separately verifies your identity and age for listing and renting items. This verification is therefore required even when payouts are set up.",
       loadError: "The verification status could not be loaded. Please try again.", openError: "Verification could not be opened. Please try again."
     },
     de: {
       title: "Identitätsprüfung",
-      description: "Um Gegenstände von anderen Nutzern zu mieten, müssen Sie einmalig Ihre Identität und Volljährigkeit bestätigen.",
+      description: "Um Gegenstände anzubieten und zu mieten, müssen Sie einmalig Ihre Identität und Volljährigkeit bestätigen.",
       testNote: "Testmodus: Verwenden Sie nur Beispieldaten. Senden Sie noch keine echten Ausweisdokumente oder Selfies.",
       statusLabel: "Status", loading: "Status wird geladen…", not_started: "Nicht verifiziert", unfinished: "Nicht abgeschlossen", review: "Prüfung läuft", verified: "Verifiziert", failed: "Prüfung nicht erfolgreich", error: "Status nicht verfügbar",
       start: "Identität verifizieren", resume: "Prüfung fortsetzen", retry: "Erneut versuchen", reload: "Status erneut laden", opening: "Didit wird geöffnet…",
       reviewNote: "Das Ergebnis ist noch nicht bestätigt. Der Status wird automatisch aktualisiert.",
       failedNote: "Die Prüfung wurde nicht erfolgreich abgeschlossen. Sie können es erneut versuchen.",
       nameNote: "Der Name in Ihren persönlichen Daten stimmt nicht mit dem geprüften Ausweis überein. Prüfen Sie Ihre Angaben und versuchen Sie es erneut.",
-      stripeNote: "Stripe prüft die für Auszahlungen erforderlichen Angaben. Didit prüft Ihre Identität und Volljährigkeit für das Mieten von Gegenständen separat. Diese Prüfung ist daher auch bei eingerichteten Auszahlungen erforderlich.",
+      stripeNote: "Stripe prüft die für Auszahlungen erforderlichen Angaben. Didit prüft Ihre Identität und Volljährigkeit für das Anbieten und Mieten von Gegenständen separat. Diese Prüfung ist daher auch bei eingerichteten Auszahlungen erforderlich.",
       loadError: "Der Prüfstatus konnte nicht geladen werden. Bitte versuchen Sie es erneut.", openError: "Die Prüfung konnte nicht geöffnet werden. Bitte versuchen Sie es erneut."
     },
     pl: {
       title: "Weryfikacja tożsamości",
-      description: "Aby wypożyczać przedmioty od innych użytkowników, musisz jednorazowo potwierdzić swoją tożsamość i pełnoletność.",
+      description: "Aby oferować i wypożyczać przedmioty, musisz jednorazowo potwierdzić swoją tożsamość i pełnoletność.",
       testNote: "Tryb testowy: używaj tylko przykładowych danych. Nie przesyłaj jeszcze prawdziwych dokumentów tożsamości ani selfie.",
       statusLabel: "Status", loading: "Wczytywanie statusu…", not_started: "Niezweryfikowano", unfinished: "Nieukończona", review: "Trwa weryfikacja", verified: "Zweryfikowano", failed: "Weryfikacja nieudana", error: "Status niedostępny",
       start: "Zweryfikuj tożsamość", resume: "Kontynuuj weryfikację", retry: "Spróbuj ponownie", reload: "Wczytaj status ponownie", opening: "Otwieranie Didit…",
       reviewNote: "Wynik nie został jeszcze potwierdzony. Status aktualizuje się automatycznie.",
       failedNote: "Weryfikacja nie została pomyślnie ukończona. Możesz spróbować ponownie.",
       nameNote: "Imię i nazwisko w danych osobowych nie zgadzają się ze zweryfikowanym dokumentem. Sprawdź dane i spróbuj ponownie.",
-      stripeNote: "Stripe sprawdza dane potrzebne do wypłat. Didit osobno weryfikuje tożsamość i pełnoletność na potrzeby wypożyczania przedmiotów. Ta weryfikacja jest więc konieczna również po skonfigurowaniu wypłat.",
+      stripeNote: "Stripe sprawdza dane potrzebne do wypłat. Didit osobno weryfikuje tożsamość i pełnoletność na potrzeby oferowania i wypożyczania przedmiotów. Ta weryfikacja jest więc konieczna również po skonfigurowaniu wypłat.",
       loadError: "Nie udało się wczytać statusu weryfikacji. Spróbuj ponownie.", openError: "Nie udało się otworzyć weryfikacji. Spróbuj ponownie."
     }
   };
@@ -77,6 +77,7 @@
   let timer;
   let returnChecks = 0;
   let messageKey = "";
+  let returnContext = null;
   const el = (id) => document.getElementById(id);
   function copy() {
     const language = typeof window.getRentuloLanguage === "function" ? window.getRentuloLanguage() : "cs";
@@ -114,6 +115,11 @@
     text("identitySettingsButtonLoading", t.opening);
     note("identitySettingsMessage", messageKey ? t[messageKey] : "");
     el("identitySettingsMessage").classList.toggle("error", Boolean(messageKey));
+    if (returnContext && window.rentuloIdentityGate) {
+      el("identitySettingsReturnLink").href = returnContext.href;
+      text("identitySettingsReturnLink", window.rentuloIdentityGate.returnLabel(returnContext.kind));
+      el("identitySettingsReturn").hidden = false;
+    }
   }
   function scheduleRefresh() {
     clearTimeout(timer);
@@ -183,10 +189,23 @@
     const section = el("identitySettingsSection");
     if (!section) return;
     section.hidden = false;
+    if (window.rentuloIdentityGate && typeof getCurrentSupabaseUser === "function") {
+      void (async () => {
+        try {
+          const user = await getCurrentSupabaseUser();
+          if (!user) return;
+          returnContext = window.rentuloIdentityGate.readReturn(user.id);
+          if (returnContext) render();
+        } catch (_) { /* status remains independently available */ }
+      })();
+      el("identitySettingsReturnLink").addEventListener("click", () => window.rentuloIdentityGate.clearReturn());
+      if (window.location.hash === "#identitySettingsSection") section.scrollIntoView?.({ block: "start" });
+    }
     const url = new URL(window.location.href);
     if (url.searchParams.get("didit") === "return" || url.searchParams.has("verificationSessionId")) {
       // Parameters identify a navigation, never an identity result.
       returnChecks = 5;
+      section.scrollIntoView?.({ block: "start" });
       ["didit", "verificationSessionId", "status"].forEach((key) => url.searchParams.delete(key));
       window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
     }

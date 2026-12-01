@@ -38,7 +38,8 @@ function harness(options = {}) {
       return options.start ? options.start() : { data: { status: "Not Started", url: LINK } };
     } } }
   };
-  const sandbox = { URL, window, document, RENTULO_DEPLOY_TARGET: options.target || "test",
+  if (options.gate) window.rentuloIdentityGate = options.gate;
+  const sandbox = { URL, window, document, getCurrentSupabaseUser: async () => options.user || null, RENTULO_DEPLOY_TARGET: options.target || "test",
     SUPABASE_URL: options.supabaseUrl || "https://vspposovhdgvbeukoivh.supabase.co/",
     setTimeout: (fn, delay) => { const id = ++nextTimer; timers.set(id, { fn, delay }); return id; },
     clearTimeout: (id) => timers.delete(id), MutationObserver: class { constructor(cb) { observer = cb; } observe() {} } };
@@ -158,4 +159,26 @@ test("pending review refreshes only while visible, and stops when the result cha
   h.setState({ status: "declined", payoutsReady: false }); await h.show(); assert.equal(h.status(), "Stav není dostupný");
   h.setState({ status: "failed", payoutsReady: false }); await h.click(); assert.equal(h.status(), "Ověření neúspěšné");
   assert.equal(h.timers.size, 0);
+});
+
+test("return link appears only for an account-bound continuation and never submits automatically", async () => {
+  const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const href = "/nabidka/cccccccc-cccc-4ccc-8ccc-cccccccccccc?od=2027-01-02&do=2027-01-04&cas=13%3A45";
+  let cleared = 0;
+  const h = harness({ state: { status: "verified", payoutsReady: false }, user: { id }, gate: {
+    readReturn: userId => { assert.equal(userId, id); return { href, kind: "booking" }; },
+    returnLabel: kind => { assert.equal(kind, "booking"); return "Zpět k rezervaci"; },
+    clearReturn: () => { cleared++; }
+  } });
+  await h.init();
+  assert.equal(h.elements.get("identitySettingsReturn").hidden, false);
+  assert.equal(h.elements.get("identitySettingsReturnLink").href, href);
+  assert.equal(h.elements.get("identitySettingsReturnLink").textContent, "Zpět k rezervaci");
+  assert.deepEqual(h.redirects, []);
+  assert.equal(h.actionHidden(), true);
+  h.elements.get("identitySettingsReturnLink").emit("click");
+  assert.equal(cleared, 1);
+  const ordinary = harness({ user: { id }, gate: { readReturn: () => null, clearReturn() {} } });
+  await ordinary.init();
+  assert.equal(ordinary.elements.get("identitySettingsReturn").hidden, true);
 });

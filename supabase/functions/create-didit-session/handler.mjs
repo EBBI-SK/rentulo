@@ -139,7 +139,10 @@ export function createDiditSessionHandler({ getEnv, request }) {
         headers: { "x-api-key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
         redirect: "error",
         signal: AbortSignal.timeout(15000),
-        body: JSON.stringify({ workflow_id: workflowId, vendor_data: vendorData, callback: CALLBACK_URL }),
+        // Use only an already allowlisted origin, so browser session storage survives
+        // the round trip on either TEST hostname. Ignore caller-supplied callbacks.
+        body: JSON.stringify({ workflow_id: workflowId, vendor_data: vendorData,
+          callback: origin === "https://www.rentulo.eu" ? "https://www.rentulo.eu/nastaveni.html?didit=return" : CALLBACK_URL }),
       });
       if (!upstream.ok) return fail(502, "DIDIT_SESSION_CREATE_FAILED");
       const session = await upstream.json();

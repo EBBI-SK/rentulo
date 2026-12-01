@@ -199,7 +199,7 @@
       return new URLSearchParams(window.location.search).get("id");
     }
 
-    function getDetailSearchDates() {
+    function getDetailSearchDates(allowLongRental = false) {
       const params = new URLSearchParams(window.location.search);
       const from = params.get("od") || "";
       const to = params.get("do") || "";
@@ -210,7 +210,7 @@
       if (Number.isNaN(first.getTime()) || Number.isNaN(last.getTime())) return null;
       if (first.toISOString().slice(0, 10) !== from || last.toISOString().slice(0, 10) !== to) return null;
       const days = (last.getTime() - first.getTime()) / 86400000;
-      if (!Number.isInteger(days) || days < 1 || days > 365) return null;
+      if (!Number.isInteger(days) || days < 1 || (!allowLongRental && days > 365)) return null;
       return { from, to };
     }
 
@@ -563,6 +563,7 @@ function renderDetailImage(offer) {
 
     function clearDetailBookingMessage() {
       detailBookingMessage = "";
+      window.rentuloIdentityGate?.clear();
 
       const bookingDateHelp = document.getElementById("bookingDateHelp");
       if (bookingDateHelp) {
@@ -956,6 +957,24 @@ const hasGps = offerHasGpsLocation(offer);
 
 
 
+    function showBookingIdentityRequirement(userId, offerId, state, startDate, endDate, pickupTime) {
+      const gate = window.rentuloIdentityGate;
+      const anchor = document.getElementById("rentButton");
+      const context = { kind: "booking", offerId, from: startDate, to: endDate, time: pickupTime };
+      const action = () => {
+        // Read current inputs, not a stale selection if the user edited them meanwhile.
+        const current = { ...context, from: document.getElementById("startDate").value,
+          to: document.getElementById("endDate").value, time: document.getElementById("pickupTime").value };
+        if (getDaysBetween(current.from, current.to) <= 0 || !isValidPickupTime(current.time)) {
+          clearDetailBookingMessage();
+          gate.clear();
+          return;
+        }
+        if (!gate.go(userId, current)) gate.show(anchor, "booking", "storage", action);
+      };
+      gate.show(anchor, "booking", state, state === "unavailable" ? null : action);
+    }
+
     async function createSupabaseReservation(offer, startDate, endDate, pickupTime) {
       const supabaseClient = getSupabaseClient();
 
@@ -987,6 +1006,16 @@ const hasGps = offerHasGpsLocation(offer);
         return false;
       }
 
+      const identityGate = window.rentuloIdentityGate;
+      if (identityGate) {
+        identityGate.clear();
+        const identity = await identityGate.check(supabaseClient);
+        if (identity !== "verified") {
+          showBookingIdentityRequirement(supabaseUser.id, offer.id, identity, startDate, endDate, pickupTime);
+          return false;
+        }
+      }
+
       const reservationToInsert = {
          offer_id: offer.id,
          start_date: startDate,
@@ -1004,6 +1033,11 @@ const hasGps = offerHasGpsLocation(offer);
         console.error(error);
 
         const errorMessage = String(error.message || "");
+
+        if (identityGate?.isRequiredError(error)) {
+          showBookingIdentityRequirement(supabaseUser.id, offer.id, "not_started", startDate, endDate, pickupTime);
+          return false;
+        }
 
         if (errorMessage.includes("Reservation dates overlap")) {
           showDetailBookingMessage(detailTranslate("detail.error.overlap"));
@@ -1074,10 +1108,16 @@ const hasGps = offerHasGpsLocation(offer);
 
       startDateInput.min = today;
       endDateInput.min = getNextDate(today);
-      const searchDates = getDetailSearchDates();
+      const restoredTime = window.rentuloIdentityGate?.restorePickupTime();
+      const searchDates = getDetailSearchDates(Boolean(restoredTime));
       if (searchDates && searchDates.from >= today) {
         startDateInput.value = searchDates.from;
         endDateInput.value = searchDates.to;
+        if (restoredTime) {
+          const [hour, minute] = restoredTime.split(":");
+          pickupHourInput.value = hour;
+          pickupMinuteInput.value = minute;
+        }
       }
 
       function updateAvailabilityElement(element, state, title, text) {
