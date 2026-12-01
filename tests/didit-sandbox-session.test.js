@@ -28,6 +28,7 @@ async function setup(options = {}) {
       calls.push({ url, init });
       if (url === `${BASE}/auth/v1/user`) return response(options.auth ?? AUTH, options.authStatus ?? 200);
       if (url.startsWith(`${BASE}/rest/v1/profiles?`)) return response(options.profiles ?? [PROFILE], options.profileStatus ?? 200);
+      if (url.startsWith(`${BASE}/rest/v1/didit_verification_sessions?`)) return response(options.evidence ?? [], options.evidenceStatus ?? 200);
       if (url === "https://verification.didit.me/v3/session/") {
         if (options.networkError) throw new Error("mock secret must not escape");
         return response(options.session ?? SESSION, options.upstreamStatus ?? 201);
@@ -85,19 +86,23 @@ test("session creation binds provider session to authenticated account before re
   const r = await s.send({ body: JSON.stringify({ user_id: SESSION_ID, workflow_id: SESSION_ID, callback: "https://evil.test", language: "xx", sandbox_scenario: "anything" }) });
   assert.equal(r.status, 200); assert.equal(r.headers.get("cache-control"), "no-store");
   assert.deepEqual(await r.json(), { session_id: SESSION_ID, url: URL, status: "Not Started" });
-  assert.equal(s.calls.length, 4);
+  assert.equal(s.calls.length, 5);
   assert.equal(s.calls[0].init.headers.Authorization, "Bearer user-jwt");
   assert.equal(s.calls[1].init.headers.Authorization, "Bearer user-jwt");
   const profileUrl = new globalThis.URL(s.calls[1].url);
   assert.equal(profileUrl.searchParams.get("id"), `eq.${USER_ID}`);
-  assert.equal(profileUrl.searchParams.get("select"), "id,account_status,is_verified");
-  assert.equal(s.calls[2].init.headers["x-api-key"], "sk_test_mock");
-  assert.equal(s.calls[2].init.headers.Authorization, undefined);
-  assert.equal(s.calls[2].init.redirect, "error");
-  assert.deepEqual(JSON.parse(s.calls[2].init.body), { workflow_id: WORKFLOW_ID, vendor_data: `rentulo-test:${USER_ID}`, callback: "https://rentulo.eu/nastaveni.html" });
-  assert.equal(s.calls[3].init.headers.Authorization, "Bearer test-service-role");
-  assert.deepEqual(JSON.parse(s.calls[3].init.body), { p_user_id: USER_ID, p_session_id: SESSION_ID, p_workflow_id: WORKFLOW_ID });
-  assert.deepEqual(s.calls.map(({init}) => init.method || "GET"), ["GET", "GET", "POST", "POST"]);
+  assert.equal(profileUrl.searchParams.get("select"), "id,account_status,is_verified,stripe_connect_status");
+  const evidenceUrl = new globalThis.URL(s.calls[2].url);
+  assert.equal(evidenceUrl.searchParams.get("user_id"), `eq.${USER_ID}`);
+  assert.equal(evidenceUrl.searchParams.get("select"), "session_id,provider_status,result_reason,verified_at");
+  assert.equal(s.calls[2].init.headers.Authorization, "Bearer test-service-role");
+  assert.equal(s.calls[3].init.headers["x-api-key"], "sk_test_mock");
+  assert.equal(s.calls[3].init.headers.Authorization, undefined);
+  assert.equal(s.calls[3].init.redirect, "error");
+  assert.deepEqual(JSON.parse(s.calls[3].init.body), { workflow_id: WORKFLOW_ID, vendor_data: `rentulo-test:${USER_ID}`, callback: "https://rentulo.eu/nastaveni.html?didit=return" });
+  assert.equal(s.calls[4].init.headers.Authorization, "Bearer test-service-role");
+  assert.deepEqual(JSON.parse(s.calls[4].init.body), { p_user_id: USER_ID, p_session_id: SESSION_ID, p_workflow_id: WORKFLOW_ID });
+  assert.deepEqual(s.calls.map(({init}) => init.method || "GET"), ["GET", "GET", "GET", "POST", "POST"]);
 });
 test("language-prefixed hosted verification URL is accepted", async () => {
   const s = await setup({ session: { ...SESSION, url: "https://verify.didit.me/sk/session/mock-token" } });
@@ -131,7 +136,7 @@ test("registration failure never exposes the hosted verification URL", async () 
   assert.deepEqual(await (await s.send()).json(), { error: "SESSION_REGISTRATION_FAILED" });
 });
 test("reused unfinished session can be returned without resetting its evidence", async () => {
-  const s = await setup({ registration: "existing" });
+  const s = await setup({ registration: "existing", evidence: [{ session_id: SESSION_ID, provider_status: "In Progress", result_reason: "not_approved", verified_at: null }] });
   assert.equal((await s.send()).status, 200);
 });
 test("review-pending or unavailable account does not return a verification URL", async () => {
@@ -142,5 +147,65 @@ test("review-pending or unavailable account does not return a verification URL",
 });
 test("completed provider session cannot be reused as a fresh registration", async () => {
   const s = await setup({ session: { ...SESSION, status: "Approved" } });
-  assert.equal((await s.send()).status, 502); assert.equal(s.calls.length, 3);
+  assert.equal((await s.send()).status, 502); assert.equal(s.calls.length, 4);
+});
+
+const EVIDENCE = { session_id: SESSION_ID, provider_status: "Not Started", result_reason: "not_approved", verified_at: null };
+const statusBody = { body: JSON.stringify({ action: "status", user_id: SESSION_ID, status: "Approved", is_verified: true }) };
+for (const [label, profile, evidence, expected] of [
+  ["new account", PROFILE, [], "not_started"],
+  ["Stripe ready does not prove identity", { ...PROFILE, stripe_connect_status: "ready" }, [], "not_started"],
+  ["unfinished", PROFILE, [EVIDENCE], "unfinished"],
+  ["resubmission", PROFILE, [{ ...EVIDENCE, provider_status: "Resubmitted" }], "unfinished"],
+  ["manual review", PROFILE, [{ ...EVIDENCE, provider_status: "In Review" }], "review"],
+  ["reconciliation pending", PROFILE, [{ ...EVIDENCE, provider_status: "Declined", result_reason: "event_conflict" }], "review"],
+  ["declined", PROFILE, [{ ...EVIDENCE, provider_status: "Declined" }], "failed"],
+  ["expired", PROFILE, [{ ...EVIDENCE, provider_status: "Expired" }], "failed"],
+  ["approved without checks", PROFILE, [{ ...EVIDENCE, provider_status: "Approved", result_reason: "checks_incomplete" }], "failed"],
+  ["approved with name mismatch", PROFILE, [{ ...EVIDENCE, provider_status: "Approved", result_reason: "name_mismatch" }], "failed"],
+  ["inconsistent profile", { ...PROFILE, is_verified: true }, [], "review"],
+  ["eligible but profile not updated", PROFILE, [{ ...EVIDENCE, provider_status: "Approved", result_reason: "eligible", verified_at: "2026-12-01T10:00:00Z" }], "review"],
+  ["fully verified", { ...PROFILE, is_verified: true }, [{ ...EVIDENCE, provider_status: "Approved", result_reason: "eligible", verified_at: "2026-12-01T10:00:00Z" }], "verified"],
+]) {
+  test(`status read: ${label}`, async () => {
+    const s = await setup({ profiles: [profile], evidence });
+    const r = await s.send(statusBody);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("cache-control"), "no-store");
+    const result = await r.json();
+    assert.deepEqual(result, { status: expected, payoutsReady: profile.stripe_connect_status === "ready", ...(evidence[0]?.result_reason === "name_mismatch" ? { reason: "name_mismatch" } : {}) });
+    assert.equal(s.calls.length, 3);
+    const url = new globalThis.URL(s.calls[2].url);
+    assert.equal(url.searchParams.get("user_id"), `eq.${USER_ID}`);
+    assert.equal(s.calls[2].init.headers.Authorization, "Bearer test-service-role");
+    assert.ok(s.calls.every(call => !call.url.includes("verification.didit.me")));
+  });
+}
+test("review and reconciliation cannot create another session", async () => {
+  for (const evidence of [{ ...EVIDENCE, provider_status: "In Review" }, { ...EVIDENCE, result_reason: "event_conflict" }]) {
+    const s = await setup({ evidence: [evidence] });
+    const r = await s.send();
+    assert.equal(r.status, 409); assert.deepEqual(await r.json(), { error: "VERIFICATION_IN_REVIEW" });
+    assert.equal(s.calls.length, 3);
+  }
+});
+test("an unfinished local session cannot be replaced before its status is updated", async () => {
+  const s = await setup({ evidence: [{ ...EVIDENCE, session_id: WORKFLOW_ID }] });
+  const r = await s.send();
+  assert.equal(r.status, 409); assert.deepEqual(await r.json(), { error: "SESSION_STATE_CHANGED" });
+  assert.equal(s.calls.length, 4);
+});
+test("evidence read failure closes both status and creation", async () => {
+  const s = await setup({ evidenceStatus: 500 });
+  for (const body of [statusBody, {}]) {
+    const r = await s.send(body);
+    assert.equal(r.status, 503);
+    assert.deepEqual(await r.json(), { error: "VERIFICATION_STATUS_UNAVAILABLE" });
+  }
+  assert.equal(s.calls.length, 6);
+});
+test("unsupported action cannot access account data", async () => {
+  const s = await setup();
+  assert.equal((await s.send({ body: JSON.stringify({ action: "approve" }) })).status, 400);
+  assert.equal(s.calls.length, 0);
 });
