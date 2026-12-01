@@ -12,7 +12,7 @@ const LINK = "https://verify.didit.me/session/mock-token";
 function element(id) {
   const listeners = new Map(), attributes = new Map(), classes = new Set();
   return {
-    id, textContent: "", hidden: true, disabled: true, dataset: {},
+    id, textContent: "", hidden: true, disabled: true, dataset: {}, append(child) { child.parentElement = this; },
     classList: { toggle(name, flag) { if (flag) classes.add(name); else classes.delete(name); }, contains(name) { return classes.has(name); } },
     setAttribute(name, value) { attributes.set(name, value); }, getAttribute(name) { return attributes.get(name) || null; },
     addEventListener(name, fn) { listeners.set(name, fn); }, emit(name, event = {}) { listeners.get(name)?.(event); }
@@ -32,6 +32,11 @@ function harness(options = {}) {
     assert.equal(section.hidden, false);
     scrolls.push({ block, behavior });
   };
+  const payouts=elements.get("connectSettingsSection");
+  payouts.hidden=false;
+  payouts.getClientRects=()=>content.hidden?[]:[{}];
+  payouts.scrollIntoView=({block,behavior})=>{assert.equal(content.hidden,false);scrolls.push({block,behavior,target:"payouts"});};
+  elements.get("identitySettingsReturn").parentElement=section;
   function notify(target, attribute) {
     for (const observer of [...observers]) {
       if (observer.target === target && observer.attributes.includes(attribute)) observer.callback();
@@ -76,6 +81,8 @@ function harness(options = {}) {
     async fireTimer() { const first = timers.entries().next().value; assert.ok(first); const [id, timer] = first; timers.delete(id); timer.fn(); await tick(); },
     async saveProfile() { const button = elements.get("saveProfileButton"); button.setAttribute("aria-busy", "false"); notify(button, "aria-busy"); await tick(); },
     setState(value) { state = value; },
+    async setPayoutStatus(value){const node=elements.get("connectSettingsStatus");node.dataset.status=value;notify(node,"data-status");await tick();flushFrames();},
+    async clickReturn(){let prevented=false;elements.get("identitySettingsReturnLink").emit("click",{preventDefault(){prevented=true;}});await tick();flushFrames();return prevented;},
     status() { return elements.get("identitySettingsStatus").textContent; },
     actionHidden() { return elements.get("identitySettingsAction").hidden; },
     buttonLabel() { return elements.get("identitySettingsButtonLabel").textContent; },
@@ -240,3 +247,37 @@ test("identity anchor does not scroll to a hidden or deactivated card", async ()
   const noLayout = harness({ href: "https://rentulo.eu/nastaveni.html#identitySettingsSection", contentHidden: false, noLayout: true });
   await noLayout.init(); assert.deepEqual(noLayout.scrolls, []);
 });
+
+
+function offerContinuation(){
+  let cleared=0;
+  const href="/moje-nabidky.html#offer-cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  return {href,get cleared(){return cleared;},readReturn:()=>({href,kind:"offer"}),returnLabel:()=>"Zpět k nabídce",payoutLabel:()=>"Pokračovat k nastavení výplat",clearReturn(){cleared++;}};
+}
+test("owner with identity complete continues to the Stripe section using the same return link",async()=>{
+  const gate=offerContinuation();const h=harness({href:"https://rentulo.eu/nastaveni.html?didit=return",state:{status:"verified",payoutsReady:false},user:{id:"owner"},gate});
+  await h.init();await h.setContentHidden(false);await h.setPayoutStatus("not_started");
+  assert.equal(h.elements.get("identitySettingsReturnLink").href,"#connectSettingsSection");
+  assert.equal(h.elements.get("identitySettingsReturnLink").textContent,"Pokračovat k nastavení výplat");
+  assert.equal(await h.clickReturn(),true);assert.equal(gate.cleared,0);
+  assert.equal(h.elements.get("identitySettingsReturn").parentElement.id,"connectSettingsSection");
+  assert.equal(h.elements.get("identitySettingsReturnLink").href,gate.href);
+  assert.equal(h.scrolls.at(-1).target,"payouts");
+  assert.equal(await h.clickReturn(),false);assert.equal(gate.cleared,1);
+});
+test("already-ready Stripe status does not force the owner through payout setup again",async()=>{
+  const gate=offerContinuation();const h=harness({href:"https://rentulo.eu/nastaveni.html?didit=return",state:{status:"verified",payoutsReady:false},user:{id:"owner"},gate});
+  await h.init();await h.setPayoutStatus("ready");await h.setContentHidden(false);
+  assert.equal(h.elements.get("identitySettingsReturnLink").href,gate.href);
+  assert.equal(h.elements.get("identitySettingsReturn").parentElement.id,"identitySettingsSection");
+});
+for(const suffix of ["#connectSettingsSection","?connect=return","?connect=refresh"]){
+  test(`direct payout navigation and Stripe callback keep the exact saved offer: ${suffix}`,async()=>{
+    const gate=offerContinuation();const h=harness({href:"https://rentulo.eu/nastaveni.html"+suffix,state:{status:"verified",payoutsReady:true},user:{id:"owner"},gate});
+    await h.init();assert.deepEqual(h.scrolls,[]);await h.setContentHidden(false);
+    assert.equal(h.scrolls.length,1);assert.equal(h.scrolls[0].target,"payouts");
+    assert.equal(h.elements.get("identitySettingsReturn").parentElement.id,"connectSettingsSection");
+    assert.equal(h.elements.get("identitySettingsReturnLink").href,gate.href);
+    await h.setPayoutStatus("ready");await h.show();assert.equal(h.scrolls.length,1);
+  });
+}

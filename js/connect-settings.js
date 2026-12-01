@@ -259,7 +259,7 @@
     if (params.has("connect")) {
       params.delete("connect");
       const query = params.toString();
-      window.history.replaceState({}, "", window.location.pathname + (query ? "?" + query : ""));
+      window.history.replaceState({}, "", window.location.pathname + (query ? "?" + query : "") + (window.location.hash || ""));
     }
     if (resumeOnboarding && ["not_started", "onboarding", "restricted"].includes(currentStatus)) {
       await openOnboarding();

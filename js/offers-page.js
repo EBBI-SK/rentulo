@@ -1213,19 +1213,20 @@ const data = Array.isArray(updatedReservations)
       return true;
     }
 
-    function showOwnerIdentityRequirement(offerId, state) {
+    function showOwnerPublicationRequirement(offerId, state) {
       const gate = window.rentuloIdentityGate;
       const anchor = document.getElementById("offer-" + offerId) || document.getElementById("accountMessage");
-      gate.show(anchor, "offer", state, state === "unavailable" ? null : () => gate.go(ownerCurrentUser.id, { kind: "offer", offerId }));
+      const target = gate.publicationTarget(state);
+      gate.show(anchor, "offer", state, target ? () => gate.go(ownerCurrentUser.id, { kind: "offer", offerId }, target) : null);
     }
 
     async function allowOfferPublication(client, offerId) {
       const gate = window.rentuloIdentityGate;
       if (!gate) return true;
       gate.clear();
-      const state = await gate.check(client);
-      if (state === "verified") return true;
-      showOwnerIdentityRequirement(offerId, state);
+      const state = await gate.checkPublication(client);
+      if (gate.publicationReady(state)) return true;
+      showOwnerPublicationRequirement(offerId, state);
       return false;
     }
 
@@ -1252,8 +1253,8 @@ const data = Array.isArray(updatedReservations)
 
       if (error) {
         console.error(error);
-        if (window.rentuloIdentityGate?.isRequiredError(error)) {
-          showOwnerIdentityRequirement(offerId, "not_started");
+        if (window.rentuloIdentityGate?.isPublicationError(error)) {
+          showOwnerPublicationRequirement(offerId, await window.rentuloIdentityGate.publicationAfterDenial(supabaseClient, error));
           return;
         }
         setAccountErrorMessage("offers.error.publish", "Nabídku se nepodařilo zveřejnit.");
@@ -1298,8 +1299,8 @@ const data = Array.isArray(updatedReservations)
 
       if (error || !updatedOffer || updatedOffer.status !== newStatus) {
         console.error(error);
-        if (window.rentuloIdentityGate?.isRequiredError(error)) {
-          showOwnerIdentityRequirement(offerId, "not_started");
+        if (window.rentuloIdentityGate?.isPublicationError(error)) {
+          showOwnerPublicationRequirement(offerId, await window.rentuloIdentityGate.publicationAfterDenial(supabaseClient, error));
           return;
         }
         setAccountMessage(

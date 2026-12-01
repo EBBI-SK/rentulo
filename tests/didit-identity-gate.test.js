@@ -50,15 +50,16 @@ test("unknown, malformed, or unavailable server result is never verified", async
 });
 test("one inline notice switches all five languages and only saves a draft on explicit action",async()=>{
   const h=gateHarness(), anchor=el();let actions=0;
-  h.gate.show(anchor,"draft","not_started",()=>{actions++;});
+  h.gate.show(anchor,"draft",{identity:"not_started",payouts:"not_started"},()=>{actions++;});
   assert.equal(actions,0);
-  const panel=anchor.panel, [title,body,button]=panel.children;
-  assert.match(body.textContent,/koncept/);
-  const labels=[];for(const lang of ["cs","sk","en","de","pl"]){h.language(lang);labels.push(title.textContent+button.textContent);}
+  const panel=anchor.panel, [title,body,checklist,extra,button]=panel.children;
+  assert.match(extra.textContent,/koncept/);
+  assert.deepEqual(checklist.children.map(x=>x.dataset.status),["missing","missing"]);
+  const labels=[];for(const lang of ["cs","sk","en","de","pl"]){h.language(lang);labels.push(title.textContent+button.textContent+checklist.children.map(x=>x.textContent).join(""));}
   assert.equal(new Set(labels).size,5);
   await button.emit("click");assert.equal(actions,1);
-  h.gate.show(anchor,"draft","unavailable",null);
-  assert.equal(panel.removed,true);assert.equal(anchor.panel.children[2].hidden,true);
+  h.gate.show(anchor,"draft",{identity:"unavailable",payouts:"unavailable"},null);
+  assert.equal(panel.removed,true);assert.equal(anchor.panel.children[4].hidden,true);
 });
 test("only the same account receives a same-origin return link with exact dates and pickup time",()=>{
   const h=gateHarness();assert.equal(h.gate.go(USER,BOOKING),true);
@@ -85,7 +86,7 @@ test("only valid quarter-hour values are restored",()=>{
 });
 
 // Exercise the real page actions with a mocked authenticated server/DB boundary.
-function pageHarness(file,{state="not_started",error=null}={}) {
+function pageHarness(file,{state="not_started",payouts="ready",error=null}={}) {
   const calls={writes:[],notices:[],go:[],uploads:0,checks:0};
   const nodes=new Map();const getNode=id=>{if(!nodes.has(id))nodes.set(id,el());return nodes.get(id);};
   getNode("publishOfferButton").parentElement=el();
@@ -94,7 +95,8 @@ function pageHarness(file,{state="not_started",error=null}={}) {
     insert(payload){calls.writes.push({table,payload});return{select(){return{async single(){return{data:{id:OFFER},error};}};}};},
     update(payload){calls.writes.push({table,payload});return{eq(){return{error,select(){return{async maybeSingle(){return{data:{id:OFFER,status:payload.status},error};}};}};}};}
   };}};
-  const gate={clear(){},async check(){calls.checks++;return state;},isRequiredError(e){return e?.message===REQUIRED.message;},show(_anchor,kind,status,action){calls.notices.push({kind,status,action});},go(userId,context){calls.go.push({userId,context});return true;},restorePickupTime(){return BOOKING.time;}};
+  const real=gateHarness().gate;
+  const gate={...real,clear(){},async check(){calls.checks++;return state;},async checkPublication(){calls.checks++;return {identity:state,payouts};},async publicationAfterDenial(_client,e){return {identity:e.message===REQUIRED.message?"unavailable":state,payouts:e.message===REQUIRED.message?payouts:"unavailable"};},show(_anchor,kind,status,action){calls.notices.push({kind,status,action});},go(userId,context,target){calls.go.push({userId,context,target});return true;},restorePickupTime(){return BOOKING.time;}};
   const window={rentuloIdentityGate:gate,location:{href:"",search:"",hash:""}};
   const ctx=vm.createContext({window,document:{addEventListener(){},getElementById:getNode},sessionStorage:{setItem(){}},getSupabaseClient:()=>db,getCurrentSupabaseUser:async()=>({id:USER}),console:{error(){},warn(){}},URLSearchParams,Date});
   vm.runInContext(source(file),ctx);
@@ -113,7 +115,7 @@ function pageHarness(file,{state="not_started",error=null}={}) {
 for(const state of ["not_started","unfinished","review","failed","unavailable"]){
   test("new listing is not uploaded or published when status is " + state,async()=>{
     const {ctx,calls}=pageHarness("js/offer-form-page.js",{state});await ctx.saveOffer("active");
-    assert.equal(calls.uploads,0);assert.equal(calls.writes.length,0);assert.equal(calls.notices[0].status,state);
+    assert.equal(calls.uploads,0);assert.equal(calls.writes.length,0);assert.equal(calls.notices[0].status.identity,state);
     assert.equal(typeof calls.notices[0].action,state==="unavailable"?"object":"function");
   });
 }
@@ -180,4 +182,96 @@ test("TEST SQL modifies only two existing functions, validates profile protectio
   assert.match(booking,/new\.platform_fee_amount := greatest\(/);
   assert.match(booking,/new\.status := 'pending'::public\.reservation_status/);
   assert.match(sql,/commit;\s*$/);
+});
+
+
+const PAYOUT_REQUIRED={code:"42501",message:"RENTULO_PAYOUT_SETUP_REQUIRED"};
+function publicationClient(identity,payouts,flags={details_submitted:true,transfers_enabled:true}){
+  const calls=[];
+  return {calls,functions:{async invoke(name,args){calls.push([name,args.body]);return name==="create-didit-session"?{data:{status:identity}}:{data:{status:payouts,...flags}};}}};
+}
+for(const [identity,payouts,target] of [["verified","ready",null],["verified","not_started","payouts"],["verified","onboarding","payouts"],["verified","restricted","payouts"],["not_started","ready","identity"],["not_started","not_started","identity"],["review","ready","identity"],["unavailable","ready",null],["verified","unavailable",null],["unavailable","not_started","payouts"]]){
+  test(`publication checks trusted Didit and live Stripe state: ${identity}/${payouts}`,async()=>{
+    const {gate}=gateHarness(),client=publicationClient(identity,payouts);
+    const result=await gate.checkPublication(client);
+    assert.equal(result.identity,identity);assert.equal(result.payouts,payouts);
+    assert.equal(gate.publicationReady(result),identity==="verified"&&payouts==="ready");
+    assert.equal(gate.publicationTarget(result),target);
+    assert.deepEqual(client.calls.map(c=>c[0]),["create-didit-session","get-connect-status"]);
+  });
+}
+test("Stripe response must include both trusted flags, failures are not readiness",async()=>{
+  const {gate}=gateHarness();
+  for(const flags of [{details_submitted:false,transfers_enabled:true},{details_submitted:true,transfers_enabled:false},{}]){
+    assert.equal((await gate.checkPublication(publicationClient("verified","ready",flags))).payouts,"unavailable");
+  }
+  const state=await gate.checkPublication({functions:{invoke:async()=>{throw new Error("offline");}}});
+  assert.equal(gate.publicationReady(state),false);assert.equal(gate.publicationTarget(state),null);
+  for(const error of [REQUIRED,PAYOUT_REQUIRED]){
+    const denied=await gate.publicationAfterDenial(publicationClient("verified","ready"),error);
+    assert.equal(gate.publicationReady(denied),false);
+  }
+});
+test("combined notice marks completed and incomplete requirements correctly, no false green on errors",()=>{
+  const h=gateHarness(),anchor=el();
+  for(const [identity,payouts,expected] of [["verified","not_started",["done","missing"]],["not_started","ready",["missing","done"]],["unavailable","ready",["unknown","done"]]]){
+    h.gate.show(anchor,"offer",{identity,payouts},null);
+    assert.deepEqual(anchor.panel.children[2].children.map(x=>x.dataset.status),expected);
+    assert.match(anchor.panel.children[2].children[1].children[1].children[0].textContent,/Stripe/);
+  }
+});
+test("only offer continuation may navigate directly to payout setup; booking navigation is unchanged",()=>{
+  const h=gateHarness();
+  assert.equal(h.gate.go(USER,{kind:"offer",offerId:OFFER},"payouts"),true);
+  assert.equal(h.redirects[0],"/nastaveni.html#connectSettingsSection");
+  assert.equal(h.gate.readReturn(USER).href,`/moje-nabidky.html#offer-${OFFER}`);
+  assert.equal(h.gate.go(USER,BOOKING,"payouts"),true);
+  assert.equal(h.redirects[1],"/nastaveni.html#identitySettingsSection");
+});
+for(const payouts of ["not_started","onboarding","restricted","unavailable"]){
+  test(`verified owner still cannot publish without ready Stripe: ${payouts}`,async()=>{
+    const fresh=pageHarness("js/offer-form-page.js",{state:"verified",payouts});await fresh.ctx.saveOffer("active");
+    assert.equal(fresh.calls.writes.length,0);assert.equal(fresh.calls.notices[0].status.payouts,payouts);
+    if(payouts!=="unavailable"){
+      await fresh.calls.notices[0].action();assert.equal(fresh.calls.writes[0].payload.status,"draft");assert.equal(fresh.calls.go[0].target,"payouts");
+    }else assert.equal(fresh.calls.notices[0].action,null);
+    for(const action of ["publishOffer","changeOfferVisibility"]){
+      const existing=pageHarness("js/offers-page.js",{state:"verified",payouts});await existing.ctx[action](OFFER,"active");assert.equal(existing.calls.writes.length,0);
+      if(payouts!=="unavailable"){await existing.calls.notices[0].action();assert.equal(existing.calls.go[0].target,"payouts");}
+    }
+  });
+}
+test("both missing: one draft with its photo, then identity first; Stripe-only check never affects renter",async()=>{
+  const fresh=pageHarness("js/offer-form-page.js",{state:"not_started",payouts:"not_started"});await fresh.ctx.saveOffer("active");
+  assert.equal(fresh.calls.notices.length,1);await fresh.calls.notices[0].action();assert.equal(fresh.calls.writes.length,1);assert.equal(fresh.calls.writes[0].payload.status,"draft");assert.equal(fresh.calls.writes[0].payload.photo,"photo-url");assert.equal(fresh.calls.go[0].target,"identity");
+  const renter=pageHarness("js/detail-page.js",{state:"verified",payouts:"not_started"});assert.equal(await renter.ctx.createSupabaseReservation({id:OFFER,ownerId:OWNER},BOOKING.from,BOOKING.to,BOOKING.time),true);
+  assert.equal(renter.calls.writes.length,1);
+});
+test("database payout denial prevents success on all publication paths",async()=>{
+  for(const [file,method,args] of [["js/offer-form-page.js","saveOffer",["active"]],["js/offers-page.js","publishOffer",[OFFER]],["js/offers-page.js","changeOfferVisibility",[OFFER,"active"]]]){
+    const h=pageHarness(file,{state:"verified",payouts:"ready",error:PAYOUT_REQUIRED});await h.ctx[method](...args);
+    assert.equal(h.calls.notices[0].status.payouts,"unavailable");assert.equal(h.calls.go.length,0);
+    assert.equal(h.ctx.window.location.href,"");
+  }
+});
+test("payout SQL retains exact reviewed Didit guards, protects initial Stripe binding, and does not change reservations",()=>{
+  const sql=source("docs/sql/didit_payout_gate_TEST.sql");
+  const baseline=source("docs/sql/didit_identity_gate_TEST.sql");
+  const prior=source("docs/sql/didit_sandbox_webhook_TEST.sql");
+  const oldOffer=baseline.match(/^CREATE OR REPLACE FUNCTION public\.protect_offer_system_fields\(\)[\s\S]*?AS \$function\$\n([\s\S]*?)\$function\$;/m)[1];
+  const oldProfile=prior.match(/^create or replace function public\.protect_profile_update\(\)[\s\S]*?as \$function\$\n([\s\S]*?)\$function\$;/m)[1];
+  assert.ok(sql.includes('$baseline$\n'+oldOffer+'$baseline$'));assert.ok(sql.includes('$baseline$\n'+oldProfile+'$baseline$'));
+  const funcs=[...sql.matchAll(/^CREATE OR REPLACE FUNCTION public\.(\w+)\([\s\S]*?AS \$function\$\n([\s\S]*?)\$function\$;/gm)];
+  assert.deepEqual(funcs.map(x=>x[1]),["protect_offer_system_fields","protect_profile_update"]);
+  const offer=funcs[0][2],profile=funcs[1][2];
+  assert.match(offer,/new\.status = 'active' and \(tg_op = 'INSERT' or old\.status is distinct from new\.status\)/);
+  assert.match(offer,/p\.is_verified is true[\s\S]*?for share;[\s\S]*?RENTULO_IDENTITY_VERIFICATION_REQUIRED/);
+  assert.match(offer,/stripe_connected_account_id is not null[\s\S]*?stripe_connect_status = 'ready'[\s\S]*?stripe_connect_details_submitted is true[\s\S]*?stripe_connect_transfers_enabled is true[\s\S]*?stripe_connect_updated_at >= now\(\) - interval '15 minutes'[\s\S]*?RENTULO_PAYOUT_SETUP_REQUIRED/);
+  const insert=profile.slice(0,profile.indexOf("if new.id is distinct from old.id"));
+  assert.match(insert,/new\.is_verified is distinct from false/);
+  for(const name of ["stripe_connected_account_id","stripe_connect_status","stripe_connect_details_submitted","stripe_connect_transfers_enabled","stripe_connect_updated_at"])assert.ok(insert.includes("new."+name));
+  assert.match(profile,/delete from public\.didit_verification_sessions where user_id = old\.id/);
+  assert.match(sql,/vault\.decrypted_secrets[\s\S]*https:\/\/vspposovhdgvbeukoivh\.supabase\.co/);
+  assert.doesNotMatch(sql,/^\s*(create|alter|drop)\s+(table|policy|trigger)\b/im);
+  assert.doesNotMatch(sql,/^\s*(grant|revoke)\b/im);assert.match(sql,/commit;\s*$/);
 });
