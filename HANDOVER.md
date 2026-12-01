@@ -188,3 +188,25 @@ Vercel PROD **12. 11.**: projekt `rentulo-prod` sleduje vetvu **`production`**, 
 | **12. 11.** | **PROD hodnotenia** | **PR #171 → `production` merge `44f7dbe` → SQL → obidve Edge Functions → stránka PROD zobrazená bez testovacích recenzií**. |
 
 **Dokumentačný princíp:** tieto dve hlavné `.md` súbory sa majú aktualizovať pri významnom rozhodnutí alebo nasadení. Konkrétny dátum, vetva, PR/commit, či išlo o TEST alebo PROD, vykonaná SQL/funkcia a to, čo ešte čaká na reálny test, musia byť napísané jednoznačne. Detailné staré testovacie logy nie je potrebné pravidelne prepisovať alebo opätovne vykonávať; sú zachované v Git histórii a špecializovaných runbookoch.
+
+
+## Doplnenie 1. 12. 2026 – Didit, Stripe a finálne predspúšťacie znenie V1.0
+
+**Tento doplnok má prednosť pred staršími stavmi v tomto dokumente.** Produkcia zostáva podľa dohodnutého postupu zatvorená; cieľ je kontrolovaný český test 2. 12. 2026, verejné otvorenie len po splnení všetkých blokátorov.
+
+| Oblasť | Stav |
+|---|---|
+| TEST Didit API, podpisovaný webhook, konflikty udalostí | Nasadené. TEST SQL a Edge Functions viazané na TEST projekt a Sandbox. |
+| Nastavenia a brány | PR #212 posun do sekcie overenia; PR #213 spoločné podmienky Didit + Stripe pre ponuky, nájomca iba totožnosť. `main` pred týmto balíkom `f2e111a`, lokálne 1284/1284 testov. Zobrazenie oboch podmienok, zachovanie konceptu/termínu a návrat otestované. |
+| Reálna úspešná identita | OTVORENÉ. S-0014: Sandbox Approved a simulované biometrické výsledky, Rentulo správne odmietlo nezhodu mena. Relácia aj šablóna odstránené v Didit. Žiadne nové skutočné doklady/selfie v Sandboxe. |
+| Finálne právne texty V1.0 | Návrh 2. 12. 2026, päť jazykov, aktualizované podmienky, GDPR, ako to funguje, registrácia a nastavenia. Pred PROD potvrdiť účinnosť a právne znenie. |
+| Právne znenia a akceptácie | Bez zmeny schémy a registračného kontraktu V1.0. Pred zmenou uložiť presné nasadené znenia, identifikáciu vydania a čas prechodu; aktuálny predspúšťací snapshot TEST `f2e111a`, PROD `c44a34a2fd3f326cc1ec955236eeba98e7b44105`. K starému prenájmu doložiť skutočne vtedy platné znenie z príslušného nasadenia. Existujúce akceptácie neprepisovať. Ak sa existujúci účet použije na nový LIVE úkon, preukázateľne ho oboznámiť s finálnym znením a zaznamenať nové potvrdenie tam, kde je potrebné; oddelene od starého potvrdenia. |
+| Súhlas a alternatíva | OTVORENÉ: serverový dôkaz samostatného informovaného súhlasu, jeho odvolanie, prakticky dostupná nebiometrická kontrola a ľudské preskúmanie so serverovo chráneným odblokovaním. Samotné texty neznamenajú splnenie. |
+| GDPR | Doplnené návrhy do existujúceho registra, DPA/LIA/DPIA a retencie. Doklad skutočnej DPA, záruk, schválenie DPIA a konkrétna zodpovedná osoba, retencia/výmaz a reálne vykonávanie otvorené. |
+| PROD | Neprenášať TEST účty, session, API kľúče ani SQL. Pripraviť samostatný LIVE release po splnení vyššie uvedených blokátorov. Zachovať všetky finančné a právne dôkazy starého reálneho testu; nevymazávať zaplatenú rezerváciu ani Stripe záznamy plošne. |
+
+### Zlúčený postup (bez opakovania už úspešných testov)
+
+1. Jeden TEST balík: finálne texty V1.0, všetky preklady, interné GDPR dokumenty. Existujúca evidencia právnych dokumentov zostáva nezmenená, bez nového SQL pre číslo verzie. GitHub/CI a cielená kontrola. Žiadna zmena Stripe cien, finančných tokov ani existujúcej rezervačnej logiky.
+2. Dokončiť technické a právne blokátory v spoločnom balíku: súhlas, alternatíva, ľudská revízia, výmaz/retencia, LIVE konfigurácia, právne schválenie a verzie. Doklad úspešného overenia a odblokovania, negatívne prípady iba v potrebnom rozsahu.
+3. Samostatný schválený PROD release a cielené upratanie skúšobných ponúk, pri zachovaní reálnych finančných/účtovných záznamov. Uzavretý reálny český end-to-end test. Až po úspechu a súhlase sprístupnenie rentulo.com a indexovanie.

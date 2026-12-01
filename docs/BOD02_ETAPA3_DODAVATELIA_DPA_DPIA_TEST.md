@@ -43,3 +43,36 @@
 - [ ] Pred prechodom na PROD samostatné rozhodnutie EBBI o testoch, auditných dokladoch, dátumoch a aktivácii.
 
 **Stav:** technickú etapu 3 možno integrovať do TEST bez týchto dokladov; **nesmie sa však prezentovať ako úplná právna certifikácia alebo schválenie PROD**.
+
+
+## Doplnenie 1. 12. 2026 – Didit, LIA a DPIA pre overovanie totožnosti
+
+Pôvodné posúdenie z 20. 10. 2026 sa týkalo služby **bez biometriky**. Nemožno ho použiť ako záver o novom spracovaní. Pred LIVE je potrebné dokončiť a schváliť DPIA (čl. 35 GDPR), LIA a posúdenie čl. 22; posúdiť DPO pri skutočnom rozsahu podľa čl. 37. Ak vysoké zvyškové riziko nie je zmiernené, posúdiť predchádzajúcu konzultáciu podľa čl. 36.
+
+### Dodávateľ a dôkazy
+
+- Didit Identity Spain, S.L. (zmluvný subjekt podľa verejných podmienok pre klientov z EÚ); DPA je prílohou č. 2 obchodných podmienok. [Business Terms / DPA](https://didit.me/terms/business/). Verejný text dostupný pri kontrole 1. 12. 2026. Konkrétnu verziu, prijatie EBBI a zodpovednosť za konfiguráciu ešte založiť do zabezpečeného firemného úložiska. Neuvádzať, že bola podpísaná samostatná zmluva, pokiaľ sa to nepreukáže.
+- [Subprocesori](https://didit.me/terms/sub-processors/): hlavné spracovanie AWS Írsko; Postmark (e-maily), Sentry (diagnostika), PostHog (maskované záznamy používania rozhrania a analytika) USA; ďalší príjemcovia podľa funkcií. Pri posúdení overiť skutočne zapnuté moduly, záruky, SCC/DPF podľa príjemcu, prípadné TIA a retenciu prevádzkových záznamov. Zakázať zadávanie skutočných KYC údajov do AI asistenta Didit bez samostatného posúdenia. EU región neznamená nulové prenosy mimo EHP.
+- [Verification privacy notice](https://didit.me/terms/verification-privacy-notice/), [Biometric policy](https://didit.me/terms/biometric-data-policy/), [Data residency](https://help.didit.me/data-privacy/dpa-and-data-residency), [Deletion](https://help.didit.me/data-privacy/delete-verification-data), [Consent](https://help.didit.me/data-privacy/biometric-consent). Uložiť platné znenia/dátumy súhlasu a pokyny EBBI. Model training a fraud-signal sharing vypnuté; retencia jeden mesiac, šablóna sa neuchováva po výmaze; pre LIVE konfiguráciu znovu potvrdiť.
+
+### Predbežný LIA (nebiometrická časť)
+
+- Účel: obmedziť riziko falošných účtov, prenájmu od/neplnoletým osobám a zneužitia identity pri reálnom odovzdávaní majetku medzi neznámymi osobami. Nepoužívať ako univerzálnu KYC/AML povinnosť EBBI, kým taká právna povinnosť nie je identifikovaná.
+- Nevyhnutnosť: posúdiť, prečo samotný e-mail/telefón, platba alebo Stripe payout readiness neposkytujú porovnateľnú istotu totožnosti a veku; využiť len jednorazovú kontrolu pred transakciou, nie pri prezeraní ponúk alebo samotnej registrácii. Nevyžadovať širšie AML/face search kontroly bez osobitného dôvodu.
+- Vyváženie: možné narušenie súkromia, diskriminácia pri neúspešnom rozpoznaní a vylúčenie zo služby. Opatrenia: možnosť nebiometrickej kontroly, bez záznamu videohovoru, obmedzené údaje, nezávislé ľudské preskúmanie, jednoduché odvolanie súhlasu a krátke lehoty. Oprávnený záujem sám osebe neoprávňuje spracúvať biometriku podľa čl. 9.
+- Záver LIA a schválenie prevádzkovateľa: **OTVORENÉ**. Potvrdiť primeranosť podmienky overenia pre reálny rozsah a CZ/SK právny kontext.
+
+### DPIA – predbežná matica rizík a požadovaných opatrení
+
+| Riziko | Dopad | Požadované opatrenia | Stav / zvyškové riziko |
+|---|---|---|---|
+| Únik dokladu alebo biometrickej šablóny | Vysoký, citlivé a ťažko nahraditeľné údaje | EÚ región, minimálne moduly, krátka retencia, šifrovanie a role poskytovateľa, žiadne snímky v Rentulo, obmedziť prístupy a zakázať exporty do Git/chatu | Nastavenia TEST doložené, LIVE/TOMs a zvyškové riziko posúdiť |
+| Vynútený alebo nepreukázateľný súhlas | Vysoký | Samostatná voľba s presným znením a lehotou, bezplatná skutočná nebiometrická alternatíva, minimálny dôkaz súhlasu, odvolanie | Blokátor LIVE: implementácia/overenie |
+| Falošné odmietnutie, rozdiely medzi skupinami, prístupnosť | Vysoký | Ľudské preskúmanie s reálnou právomocou zmeniť výsledok, možnosť doplniť údaje, alternatíva, sledovať opodstatnené sťažnosti | Blokátor LIVE: implementácia/overenie |
+| Nesprávne schválenie, podvod alebo maloletý | Vysoký | Kontrola originálneho dokladu, 18+, zhoda mena, živosti a tváre, podpísaný webhook, fail-closed, opakované overenie pri zmene identity | Simulované negatívne vetvy TEST potvrdené; úspešný komplet a manuálna cesta otvorené |
+| Strata možnosti výmazu pri prepisovaní relácie | Vysoký | Uchovať minimálnu väzbu na všetky relevantné relácie alebo vyhľadať všetky podľa stabilnej vendor referencie pred výmazom/anonymizáciou účtu; potvrdenie výmazu u Didit | Blokátor LIVE: prevádzkový a technický postup |
+| Prístup podpory alebo subprocesorov mimo EHP | Stredný až vysoký | DPA, minimalizácia, role, záznamy prístupov, overiť príjemcov a záruky a nepoužívať AI asistenta s KYC údajmi | DPA verejné, doklad účtu a TIA otvorené |
+| Chybné doručenie udalosti / simulácia v PROD | Vysoký | Striktná izolácia prostredí, rozdielne kľúče, podpisy, workflow, session a vendor väzby, zákaz simulácie v LIVE, RLS | TEST základ nasadený; LIVE nepovolený |
+
+- Pred prvým reálnym spracovaním v LIVE vyhodnotiť pravdepodobnosť aj závažnosť po opatreniach; určiť vlastníka rizík, termín kontroly, doklad schválenia EBBI a právne posúdenie. Získať stanovisko dotknutých osôb alebo zdôvodniť, prečo to nie je vhodné, podľa čl. 35 ods. 9. Zopakovať DPIA pri zmene workflow, regiónu, účelu, retencie alebo zásadnom incidente.
+- Zdroje právneho rámca: [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj) – čl. 5, 6, 7, 9, 13, 17, 22, 28, 30, 32, 35–37. Toto je pracovný návrh, nie schválené DPIA ani právne stanovisko.
