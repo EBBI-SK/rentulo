@@ -1,0 +1,113 @@
+const TEST_SUPABASE_URL = "https://vspposovhdgvbeukoivh.supabase.co";
+const TEST_ORIGINS = new Set(["https://rentulo.eu", "https://www.rentulo.eu"]);
+const DIDIT_SESSION_URL = "https://verification.didit.me/v3/session/";
+const CALLBACK_URL = "https://rentulo.eu/nastaveni.html";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isVerificationLink(value) {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    return url.origin === "https://verify.didit.me" &&
+      !url.username && !url.password && !url.hash &&
+      /^\/(?:[a-z]{2}(?:-[a-zA-Z]{2})?\/)?session\/[^/]+\/?$/.test(url.pathname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Sandbox connection only. No verification decision or profile is written here.
+ * Do not enable a user-facing verification flow until session persistence,
+ * authenticated decisions, consent and the alternative verification path are ready.
+ * @param {{getEnv: (name: string) => string | undefined, request: typeof fetch}} deps
+ */
+export function createDiditSessionHandler({ getEnv, request }) {
+  /** @param {Request} req */
+  return async function handle(req) {
+    const origin = req.headers.get("origin");
+    const headers = {
+      "Cache-Control": "no-store",
+      "Content-Type": "application/json",
+      "Vary": "Origin",
+      "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+    };
+    if (origin && TEST_ORIGINS.has(origin)) {
+      headers["Access-Control-Allow-Origin"] = origin;
+    }
+    const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers });
+    const fail = (status, error) => json({ error }, status);
+
+    const supabaseUrl = (getEnv("SUPABASE_URL") || "").replace(/\/+$/, "");
+    const apiKey = (getEnv("DIDIT_API_KEY") || "").trim();
+    const workflowId = (getEnv("DIDIT_WORKFLOW_ID") || "").trim();
+    const anonKey = (getEnv("SUPABASE_ANON_KEY") || "").trim();
+
+    // Both independent guards must pass, even if accidentally deployed elsewhere.
+    if (supabaseUrl !== TEST_SUPABASE_URL) return fail(403, "TEST_ONLY");
+    if (!apiKey.startsWith("sk_test_") || !UUID.test(workflowId) || !anonKey) {
+      return fail(503, "SANDBOX_CONFIGURATION_REQUIRED");
+    }
+    if (origin && !TEST_ORIGINS.has(origin)) return fail(403, "ORIGIN_NOT_ALLOWED");
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
+    if (req.method !== "POST") return fail(405, "METHOD_NOT_ALLOWED");
+
+    const authorization = req.headers.get("authorization") || "";
+    if (!/^Bearer\s+\S+$/i.test(authorization)) return fail(401, "UNAUTHORIZED");
+
+    // The calling user's JWT is checked by Auth and reused under existing RLS.
+    // No service-role key and no client-supplied user, workflow, URL or scenario.
+    const userHeaders = { apikey: anonKey, Authorization: authorization, Accept: "application/json" };
+    try {
+      const auth = await request(`${supabaseUrl}/auth/v1/user`, {
+        headers: userHeaders, redirect: "error", signal: AbortSignal.timeout(10000),
+      });
+      if (!auth.ok) return fail(auth.status === 401 || auth.status === 403 ? 401 : 503, "AUTH_CHECK_FAILED");
+      const actor = await auth.json();
+      if (!actor || !UUID.test(actor.id || "") || actor.role !== "authenticated" ||
+          actor.is_anonymous === true || !actor.email_confirmed_at) {
+        return fail(401, "CONFIRMED_ACCOUNT_REQUIRED");
+      }
+
+      const profileUrl = new URL(`${supabaseUrl}/rest/v1/profiles`);
+      profileUrl.searchParams.set("select", "id,account_status,is_verified");
+      profileUrl.searchParams.set("id", `eq.${actor.id}`);
+      const profileResponse = await request(profileUrl, {
+        headers: userHeaders, redirect: "error", signal: AbortSignal.timeout(10000),
+      });
+      if (!profileResponse.ok) return fail(503, "PROFILE_CHECK_FAILED");
+      const profiles = await profileResponse.json();
+      const profile = Array.isArray(profiles) && profiles.length === 1 ? profiles[0] : null;
+      if (!profile || profile.id !== actor.id || profile.account_status !== "active") {
+        return fail(403, "ACTIVE_ACCOUNT_REQUIRED");
+      }
+      if (profile.is_verified !== false) return fail(409, "VERIFICATION_NOT_REQUIRED");
+
+      // Stable, pseudonymous TEST reference. Didit can reuse an unfinished session.
+      // Do not send names, addresses, contact data or biometric data to this endpoint.
+      const vendorData = `rentulo-test:${actor.id}`;
+      const upstream = await request(DIDIT_SESSION_URL, {
+        method: "POST",
+        headers: { "x-api-key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
+        redirect: "error",
+        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ workflow_id: workflowId, vendor_data: vendorData, callback: CALLBACK_URL }),
+      });
+      if (!upstream.ok) return fail(502, "DIDIT_SESSION_CREATE_FAILED");
+      const session = await upstream.json();
+      if (!session || !UUID.test(session.session_id || "") ||
+          session.vendor_data !== vendorData || session.workflow_id !== workflowId ||
+          (session.session_kind != null && session.session_kind !== "user") ||
+          typeof session.status !== "string" || !session.status || session.status.length > 64 ||
+          !isVerificationLink(session.url)) {
+        return fail(502, "DIDIT_RESPONSE_INVALID");
+      }
+      // The hosted URL contains an access token. Return it only to its authenticated
+      // caller. Never log it, the API key, the full response or identity data.
+      return json({ session_id: session.session_id, url: session.url, status: session.status });
+    } catch {
+      return fail(503, "SESSION_SERVICE_UNAVAILABLE");
+    }
+  };
+}
