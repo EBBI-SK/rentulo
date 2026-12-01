@@ -161,6 +161,29 @@
         </div>
       </section>
 
+      <section class="settings-card" id="identitySettingsSection" hidden>
+        <div class="settings-card-heading">
+          <h2 id="identitySettingsTitle">Ověření totožnosti</h2>
+          <p id="identitySettingsDescription">Pro půjčování věcí od ostatních uživatelů je potřeba jednorázově ověřit vaši totožnost a plnoletost.</p>
+        </div>
+        <p class="profile-note" id="identitySettingsTestNote">Testovací režim: používejte pouze ukázkové údaje. Skutečné doklady a selfie zatím neposílejte.</p>
+        <div class="connect-status-row" role="status" aria-live="polite">
+          <span class="connect-status-label" id="identitySettingsStatusLabel">Stav</span>
+          <strong class="connect-status" id="identitySettingsStatus" data-status="loading">Načítám stav…</strong>
+        </div>
+        <p class="profile-note" id="identitySettingsNote" hidden></p>
+        <p class="profile-note" id="identitySettingsStripeNote" hidden></p>
+        <div id="identitySettingsAction" hidden>
+          <div class="actions">
+            <button type="button" class="primary-button" id="identitySettingsButton" disabled>
+              <span class="button-label-default" id="identitySettingsButtonLabel">Ověřit totožnost</span>
+              <span class="button-label-loading" id="identitySettingsButtonLoading">Otevírám Didit…</span>
+            </button>
+          </div>
+        </div>
+        <p class="message" id="identitySettingsMessage" role="status" aria-live="polite" hidden></p>
+      </section>
+
       <section class="settings-card" id="connectSettingsSection">
         <div class="settings-card-heading">
           <h2 id="connectSettingsTitle">Výplaty za pronájmy</h2>
@@ -298,5 +321,6 @@
   <script src="js/settings-page.js"></script>
   <script src="js/settings-language.js"></script>
   <script src="js/connect-settings.js"></script>
+  <script src="js/identity-settings.js"></script>
 </body>
 </html>

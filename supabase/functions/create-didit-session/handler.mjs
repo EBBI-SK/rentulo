@@ -1,7 +1,7 @@
 const TEST_SUPABASE_URL = "https://vspposovhdgvbeukoivh.supabase.co";
 const TEST_ORIGINS = new Set(["https://rentulo.eu", "https://www.rentulo.eu"]);
 const DIDIT_SESSION_URL = "https://verification.didit.me/v3/session/";
-const CALLBACK_URL = "https://rentulo.eu/nastaveni.html";
+const CALLBACK_URL = "https://rentulo.eu/nastaveni.html?didit=return";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function isVerificationLink(value) {
@@ -16,9 +16,30 @@ function isVerificationLink(value) {
   }
 }
 
+// A status response is derived solely from the server-owned evidence and profile.
+// Never trust the return URL query parameters, nor expose the raw Didit decision.
+function identityState(profile, evidence) {
+  const payoutsReady = profile.stripe_connect_status === "ready";
+  if (evidence?.result_reason === "event_conflict") return { status: "review", payoutsReady };
+  if (profile.is_verified === true) {
+    return { status: evidence?.provider_status === "Approved" && evidence.result_reason === "eligible" && evidence.verified_at ? "verified" : "review", payoutsReady };
+  }
+  if (profile.is_verified !== false) return { status: "review", payoutsReady };
+  if (!evidence) return { status: "not_started", payoutsReady };
+  if (evidence.provider_status === "In Review") return { status: "review", payoutsReady };
+  if (["Not Started", "In Progress", "Awaiting User", "Resubmitted"].includes(evidence.provider_status)) {
+    return { status: "unfinished", payoutsReady };
+  }
+  if (evidence.provider_status === "Approved" && evidence.result_reason === "eligible") {
+    return { status: "review", payoutsReady };
+  }
+  if (evidence.result_reason === "name_mismatch") return { status: "failed", payoutsReady, reason: "name_mismatch" };
+  return { status: "failed", payoutsReady };
+}
+
 /**
  * Sandbox connection only. Register the trusted session before exposing its URL.
- * Do not enable the user-facing verification flow before the legal and consent review.
+ * TEST UI only; live verification remains disabled until legal and consent review.
  * @param {{getEnv: (name: string) => string | undefined, request: typeof fetch}} deps
  */
 export function createDiditSessionHandler({ getEnv, request }) {
@@ -58,9 +79,16 @@ export function createDiditSessionHandler({ getEnv, request }) {
 
     // The calling user's JWT is checked by Auth and reused under existing RLS.
     // No client-supplied user, workflow, URL or scenario.
-    // Use the service role only for the server-owned session registration.
+    // Use the service role only for the actor-scoped evidence read and session registration.
     const userHeaders = { apikey: anonKey, Authorization: authorization, Accept: "application/json" };
     try {
+      const rawBody = await req.text();
+      if (rawBody.length > 4096) return fail(400, "INVALID_REQUEST");
+      let body;
+      try { body = rawBody ? JSON.parse(rawBody) : {}; } catch { return fail(400, "INVALID_REQUEST"); }
+      if (!body || typeof body !== "object" || Array.isArray(body)) return fail(400, "INVALID_REQUEST");
+      const action = body.action ?? "start";
+      if (action !== "status" && action !== "start") return fail(400, "INVALID_REQUEST");
       const auth = await request(`${supabaseUrl}/auth/v1/user`, {
         headers: userHeaders, redirect: "error", signal: AbortSignal.timeout(10000),
       });
@@ -72,7 +100,7 @@ export function createDiditSessionHandler({ getEnv, request }) {
       }
 
       const profileUrl = new URL(`${supabaseUrl}/rest/v1/profiles`);
-      profileUrl.searchParams.set("select", "id,account_status,is_verified");
+      profileUrl.searchParams.set("select", "id,account_status,is_verified,stripe_connect_status");
       profileUrl.searchParams.set("id", `eq.${actor.id}`);
       const profileResponse = await request(profileUrl, {
         headers: userHeaders, redirect: "error", signal: AbortSignal.timeout(10000),
@@ -83,7 +111,25 @@ export function createDiditSessionHandler({ getEnv, request }) {
       if (!profile || profile.id !== actor.id || profile.account_status !== "active") {
         return fail(403, "ACTIVE_ACCOUNT_REQUIRED");
       }
-      if (profile.is_verified !== false) return fail(409, "VERIFICATION_NOT_REQUIRED");
+      if (action === "start" && profile.is_verified !== false) return fail(409, "VERIFICATION_NOT_REQUIRED");
+
+      // The evidence table remains inaccessible to browser roles. The authenticated
+      // actor is the only permitted filter; no identity or session token is returned.
+      const evidenceUrl = new URL(`${supabaseUrl}/rest/v1/didit_verification_sessions`);
+      evidenceUrl.searchParams.set("select", "session_id,provider_status,result_reason,verified_at");
+      evidenceUrl.searchParams.set("user_id", `eq.${actor.id}`);
+      const serviceHeaders = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Accept: "application/json" };
+      const evidenceResponse = await request(evidenceUrl, {
+        headers: serviceHeaders, redirect: "error", signal: AbortSignal.timeout(10000),
+      });
+      if (!evidenceResponse.ok) return fail(503, "VERIFICATION_STATUS_UNAVAILABLE");
+      const rows = await evidenceResponse.json();
+      if (!Array.isArray(rows) || rows.length > 1 || (rows.length === 1 && (!rows[0] || typeof rows[0] !== "object"))) {
+        return fail(503, "VERIFICATION_STATUS_UNAVAILABLE");
+      }
+      const state = identityState(profile, rows[0]);
+      if (action === "status") return json(state);
+      if (state.status === "review") return fail(409, "VERIFICATION_IN_REVIEW");
 
       // Stable, pseudonymous TEST reference. Didit can reuse an unfinished session.
       // Do not send names, addresses, contact data or biometric data to this endpoint.
@@ -103,6 +149,11 @@ export function createDiditSessionHandler({ getEnv, request }) {
           !["Not Started", "In Progress", "Awaiting User", "Resubmitted"].includes(session.status) ||
           !isVerificationLink(session.url)) {
         return fail(502, "DIDIT_RESPONSE_INVALID");
+      }
+      // If the previous attempt is unfinished, never replace it with a new
+      // session while a terminal/review webhook might still be on its way.
+      if (state.status === "unfinished" && rows[0].session_id !== session.session_id) {
+        return fail(409, "SESSION_STATE_CHANGED");
       }
       // Persist only the binding, never the hosted URL/token or provider data.
       // Fail closed if the profile was deactivated or verified in the meantime.
