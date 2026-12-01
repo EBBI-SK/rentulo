@@ -78,6 +78,8 @@
   let returnChecks = 0;
   let messageKey = "";
   let returnContext = null;
+  let returnTarget = "identity";
+  let nextPayout = false;
   const el = (id) => document.getElementById(id);
   function copy() {
     const language = typeof window.getRentuloLanguage === "function" ? window.getRentuloLanguage() : "cs";
@@ -116,8 +118,11 @@
     note("identitySettingsMessage", messageKey ? t[messageKey] : "");
     el("identitySettingsMessage").classList.toggle("error", Boolean(messageKey));
     if (returnContext && window.rentuloIdentityGate) {
-      el("identitySettingsReturnLink").href = returnContext.href;
-      text("identitySettingsReturnLink", window.rentuloIdentityGate.returnLabel(returnContext.kind));
+      const payoutStatus = el("connectSettingsStatus")?.dataset.status;
+      const payoutsReady = payoutStatus === "ready" || (!payoutStatus || payoutStatus === "loading") && state.payoutsReady;
+      nextPayout = returnContext.kind === "offer" && returnTarget === "identity" && state.status === "verified" && !payoutsReady;
+      el("identitySettingsReturnLink").href = nextPayout ? "#connectSettingsSection" : returnContext.href;
+      text("identitySettingsReturnLink", nextPayout ? window.rentuloIdentityGate.payoutLabel() : window.rentuloIdentityGate.returnLabel(returnContext.kind));
       el("identitySettingsReturn").hidden = false;
     }
   }
@@ -185,7 +190,7 @@
       if (actions[state.status] && state.status !== "error") { messageKey = "openError"; render(); }
     }
   }
-  function scrollToIdentityWhenReady(section) {
+  function scrollToSectionWhenReady(section) {
     const content = el("settingsContent");
     if (!content) return;
     let observer;
@@ -211,6 +216,21 @@
     const section = el("identitySettingsSection");
     if (!section) return;
     section.hidden = false;
+    const url = new URL(window.location.href);
+    const returningFromDidit = url.searchParams.get("didit") === "return" || url.searchParams.has("verificationSessionId");
+    const returningFromStripe = ["return", "refresh"].includes(url.searchParams.get("connect"));
+    const payouts = el("connectSettingsSection");
+    const payoutNavigation = !returningFromDidit && (url.hash === "#connectSettingsSection" || returningFromStripe);
+    if (payoutNavigation && payouts) {
+      returnTarget = "payouts";
+      payouts.append(el("identitySettingsReturn"));
+      scrollToSectionWhenReady(payouts);
+      if (returningFromStripe) {
+        url.hash = "#connectSettingsSection";
+        // Keep connect=return/refresh until the existing Stripe script has consumed it.
+        window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+      }
+    } else if (url.hash === "#identitySettingsSection" || returningFromDidit) scrollToSectionWhenReady(section);
     if (window.rentuloIdentityGate && typeof getCurrentSupabaseUser === "function") {
       void (async () => {
         try {
@@ -220,11 +240,23 @@
           if (returnContext) render();
         } catch (_) { /* status remains independently available */ }
       })();
-      el("identitySettingsReturnLink").addEventListener("click", () => window.rentuloIdentityGate.clearReturn());
+      el("identitySettingsReturnLink").addEventListener("click", (event) => {
+        if (nextPayout && payouts) {
+          event.preventDefault();
+          returnTarget = "payouts";
+          payouts.append(el("identitySettingsReturn"));
+          const nextUrl = new URL(window.location.href);
+          nextUrl.hash = "#connectSettingsSection";
+          window.history.replaceState(window.history.state, "", nextUrl.pathname + nextUrl.search + nextUrl.hash);
+          render();
+          scrollToSectionWhenReady(payouts);
+        } else window.rentuloIdentityGate.clearReturn();
+      });
+      const payoutStatus = el("connectSettingsStatus");
+      if (payoutStatus && typeof MutationObserver !== "undefined") {
+        new MutationObserver(render).observe(payoutStatus, { attributes: true, attributeFilter: ["data-status"] });
+      }
     }
-    const url = new URL(window.location.href);
-    const returningFromDidit = url.searchParams.get("didit") === "return" || url.searchParams.has("verificationSessionId");
-    if (url.hash === "#identitySettingsSection" || returningFromDidit) scrollToIdentityWhenReady(section);
     if (returningFromDidit) {
       // Parameters identify a navigation, never an identity result.
       returnChecks = 5;

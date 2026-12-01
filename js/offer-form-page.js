@@ -699,12 +699,14 @@ preview.innerHTML = `<img src="${dataUrl}" alt="${offerTranslate("offer.photoAlt
       }
     }
 
-    function showOfferIdentityRequirement(state) {
-      window.rentuloIdentityGate.show(document.getElementById("publishOfferButton").parentElement, "draft", state,
-        state === "unavailable" ? null : () => saveOffer("active", true));
+    function showOfferPublicationRequirement(state) {
+      const gate = window.rentuloIdentityGate;
+      const target = gate.publicationTarget(state);
+      gate.show(document.getElementById("publishOfferButton").parentElement, "draft", state,
+        target ? () => saveOffer("active", target) : null);
     }
 
-    async function saveOffer(status, verifyAfter = false) {
+    async function saveOffer(status, setupAfter = null) {
       if (offerSaveInProgress) {
         return;
       }
@@ -749,16 +751,16 @@ preview.innerHTML = `<img src="${dataUrl}" alt="${offerTranslate("offer.photoAlt
         }
 
         const identityGate = window.rentuloIdentityGate;
-        if (status !== "draft" && !verifyAfter && identityGate) {
-          const identity = await identityGate.check(supabaseClient);
-          if (identity !== "verified") {
+        if (status !== "draft" && !setupAfter && identityGate) {
+          const state = await identityGate.checkPublication(supabaseClient);
+          if (!identityGate.publicationReady(state)) {
             offerSaveInProgress = false;
             setOfferSavingState(false, status);
-            showOfferIdentityRequirement(identity);
+            showOfferPublicationRequirement(state);
             return;
           }
         }
-        const savedStatus = verifyAfter ? "draft" : status;
+        const savedStatus = setupAfter ? "draft" : status;
         const pickupAddress = getPickupAddress();
         const pickupCoordinates = await geocodePickupAddress(supabaseClient, pickupAddress, status !== "draft");
         const uploadedPhoto = await uploadOfferPhoto(supabaseClient, supabaseUser.id);
@@ -787,7 +789,7 @@ preview.innerHTML = `<img src="${dataUrl}" alt="${offerTranslate("offer.photoAlt
           // Continue after a successful save even when session storage is unavailable.
         }
 
-        if (verifyAfter && data?.id && identityGate?.go(supabaseUser.id, { kind: "offer", offerId: data.id })) return;
+        if (setupAfter && data?.id && identityGate?.go(supabaseUser.id, { kind: "offer", offerId: data.id }, setupAfter)) return;
         window.location.href = "moje-nabidky.html";
       } catch (error) {
         if (uploadedPhotoPath) {
@@ -829,8 +831,8 @@ preview.innerHTML = `<img src="${dataUrl}" alt="${offerTranslate("offer.photoAlt
           return;
         }
 
-        if (window.rentuloIdentityGate?.isRequiredError(error)) {
-          showOfferIdentityRequirement("not_started");
+        if (window.rentuloIdentityGate?.isPublicationError(error)) {
+          showOfferPublicationRequirement(await window.rentuloIdentityGate.publicationAfterDenial(supabaseClient, error));
           return;
         }
 
