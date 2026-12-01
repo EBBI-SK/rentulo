@@ -127,20 +127,56 @@ export function createDiditWebhookHandler({ getEnv, request, now = Date.now }) {
       if (!vendor.startsWith(prefix) || !uuid(vendor.slice(prefix.length))) return json({ ok: true, result: "unlinked_event_ignored" });
       // An omitted workflow ID is resolved from the server configuration; the
       // transaction still requires an exact match against the registered session.
-      const assessment = assessApproval({ ...event, workflow_id: workflowId });
-      const applied = await request(`${url}/rest/v1/rpc/apply_didit_test_result`, {
-        method: "POST",
-        headers: { apikey: service, Authorization: `Bearer ${service}`, "Content-Type": "application/json", Accept: "application/json" },
-        redirect: "error",
-        signal: AbortSignal.timeout(3000),
-        body: JSON.stringify({ p_user_id: vendor.slice(prefix.length), p_session_id: event.session_id, p_workflow_id: workflowId,
-          p_event_id: event.event_id, p_event_created_at: event.created_at, p_provider_status: event.status,
-          p_reason: assessment.reason, p_verified_name: assessment.name }),
-      });
-      if (!applied.ok) return fail(503, "RESULT_SAVE_FAILED");
-      const result = await applied.json();
-      if (!["applied", "duplicate", "stale", "unlinked", "account_unavailable", "conflict"].includes(result)) return fail(503, "RESULT_SAVE_FAILED");
+      const binding = { p_user_id: vendor.slice(prefix.length), p_session_id: event.session_id, p_workflow_id: workflowId,
+        p_event_id: event.event_id, p_event_created_at: event.created_at };
+      const save = async (status, assessment, token) => {
+        const applied = await request(`${url}/rest/v1/rpc/apply_didit_test_result`, {
+          method: "POST",
+          headers: { apikey: service, Authorization: `Bearer ${service}`, "Content-Type": "application/json", Accept: "application/json" },
+          redirect: "error",
+          signal: AbortSignal.timeout(3000),
+          body: JSON.stringify({ ...binding, p_provider_status: status,
+            p_reason: assessment.reason, p_verified_name: assessment.name,
+            ...(token ? { p_reconcile_token: token } : {}) }),
+        });
+        if (!applied.ok) throw new Error("RESULT_SAVE_FAILED");
+        return applied.json();
+      };
+      let result = await save(event.status, assessApproval({ ...event, workflow_id: workflowId }));
+      // created_at can remain unchanged across different decisions. The database
+      // fails closed and issues a single-use token before an authoritative read.
+      // Do not infer the order from the delivery/retry timestamp either.
+      if (typeof result === "string" && result.startsWith("reconcile:")) {
+        const token = result.slice("reconcile:".length);
+        if (!uuid(token)) return fail(503, "RESULT_SAVE_FAILED");
+        const response = await request(`https://verification.didit.me/v3/session/${event.session_id}/decision/`, {
+          method: "GET", headers: { "x-api-key": key, Accept: "application/json", "Cache-Control": "no-cache, no-store" },
+          redirect: "error", signal: AbortSignal.timeout(4000),
+        });
+        if (!response.ok) return fail(503, "DECISION_FETCH_FAILED");
+        const decision = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await boundedBody(response)));
+        // The sandbox API key is scoped to the application. Also check every
+        // binding explicitly; the documented response may omit environment.
+        if (!object(decision) || decision.session_id !== event.session_id ||
+            decision.workflow_id !== workflowId || decision.vendor_data !== vendor || decision.session_kind !== "user" ||
+            (decision.environment != null && decision.environment !== "sandbox")) return fail(503, "DECISION_BINDING_INVALID");
+        // The endpoint examples also use uppercase session statuses. Accept only
+        // the documented enum or its uppercase equivalent, not arbitrary values.
+        const currentStatus = [...STATES].find(state => decision.status === state || decision.status === state.toUpperCase());
+        if (!currentStatus) return fail(503, "DECISION_STATUS_INVALID");
+        const current = assessApproval({ ...event, workflow_id: workflowId, status: currentStatus,
+          decision: { ...decision, status: currentStatus } });
+        result = await save(currentStatus, current, token);
+        // A newer attempt won the compare-and-swap. Never apply this older
+        // snapshot; ask Didit to retry if the new attempt has not yet finished.
+        if (result === "superseded") return fail(503, "RECONCILIATION_SUPERSEDED");
+        if (!["reconciled", "unlinked", "account_unavailable"].includes(result)) return fail(503, "RESULT_SAVE_FAILED");
+      } else if (!["applied", "duplicate", "unlinked", "account_unavailable"].includes(result)) {
+        // Including the old database's conflict/stale responses: do not claim
+        // success if the follow-up SQL has not been installed.
+        return fail(503, "RESULT_SAVE_FAILED");
+      }
       return json({ ok: true, result });
-    } catch { return fail(503, "WEBHOOK_SERVICE_UNAVAILABLE"); }
+    } catch (error) { return fail(503, error instanceof Error && error.message === "RESULT_SAVE_FAILED" ? "RESULT_SAVE_FAILED" : "WEBHOOK_SERVICE_UNAVAILABLE"); }
   };
 }
