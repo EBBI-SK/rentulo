@@ -79,3 +79,5 @@ npm run build
 - [POHODA provízie](docs/POHODA_PROVIZIE_TEST.md) – metodika exportu a výnimky, najmä ECB a potvrdené vrátenie.
 
 **Dôležité:** technické nasadenie ≠ potvrdený reálny prenájom ≠ oficiálne verejné spustenie. Stav jednotlivých oblastí je rozlíšený v HANDOVER.
+
+**Overovanie a ochrana údajov – balík TEST pripravený 1. 12. 2026:** Samostatný biometrický súhlas, bezplatná nebiometrická alternatíva, odvolanie a výmaz cez existujúci GDPR register. Nasadenie: `docs/sql/didit_identity_privacy_TEST.sql` + `create-didit-session`. Prevádzkový postup: `docs/BOD02_ETAPA1_GDPR_DSA_BEZPECNOST_TEST.md`. Pred LIVE zostáva potvrdiť migráciu, funkčný priebeh, reálnu obsluhu a právnu pripravenosť; nepoužiť TEST nastavenie v PROD.

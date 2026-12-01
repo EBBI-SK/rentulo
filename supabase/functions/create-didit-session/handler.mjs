@@ -1,7 +1,8 @@
 const TEST_SUPABASE_URL = "https://vspposovhdgvbeukoivh.supabase.co";
 const TEST_ORIGINS = new Set(["https://rentulo.eu", "https://www.rentulo.eu"]);
 const DIDIT_SESSION_URL = "https://verification.didit.me/v3/session/";
-const CALLBACK_URL = "https://rentulo.eu/nastaveni.html?didit=return";
+const CONSENT_VERSION = "rentulo-biometric-v1-2026-12-02";
+const LANGUAGES = new Set(["cs", "sk", "en", "de", "pl"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function isVerificationLink(value) {
@@ -88,7 +89,7 @@ export function createDiditSessionHandler({ getEnv, request }) {
       try { body = rawBody ? JSON.parse(rawBody) : {}; } catch { return fail(400, "INVALID_REQUEST"); }
       if (!body || typeof body !== "object" || Array.isArray(body)) return fail(400, "INVALID_REQUEST");
       const action = body.action ?? "start";
-      if (action !== "status" && action !== "start") return fail(400, "INVALID_REQUEST");
+      if (!["status", "start", "manual", "withdraw"].includes(action)) return fail(400, "INVALID_REQUEST");
       const auth = await request(`${supabaseUrl}/auth/v1/user`, {
         headers: userHeaders, redirect: "error", signal: AbortSignal.timeout(10000),
       });
@@ -119,6 +120,18 @@ export function createDiditSessionHandler({ getEnv, request }) {
       evidenceUrl.searchParams.set("select", "session_id,provider_status,result_reason,verified_at");
       evidenceUrl.searchParams.set("user_id", `eq.${actor.id}`);
       const serviceHeaders = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Accept: "application/json" };
+      const rpc = (name, args) => request(`${supabaseUrl}/rest/v1/rpc/${name}`, {
+        method: "POST", headers: { ...serviceHeaders, "Content-Type": "application/json" },
+        redirect: "error", signal: AbortSignal.timeout(10000), body: JSON.stringify(args),
+      });
+      if (action === "manual" || action === "withdraw") {
+        const result = await rpc("request_didit_test_privacy_action", { p_user_id: actor.id, p_action: action });
+        if (!result.ok) return fail(503, "PRIVACY_REQUEST_FAILED");
+        const outcome = await result.json();
+        if (outcome === "account_unavailable" || outcome === "already_verified") return fail(409, "ACCOUNT_UNAVAILABLE");
+        if (outcome !== (action === "manual" ? "manual_requested" : "withdrawn")) return fail(503, "PRIVACY_REQUEST_FAILED");
+        return json({ result: outcome });
+      }
       const evidenceResponse = await request(evidenceUrl, {
         headers: serviceHeaders, redirect: "error", signal: AbortSignal.timeout(10000),
       });
@@ -128,21 +141,46 @@ export function createDiditSessionHandler({ getEnv, request }) {
         return fail(503, "VERIFICATION_STATUS_UNAVAILABLE");
       }
       const state = identityState(profile, rows[0]);
-      if (action === "status") return json(state);
+      if (action === "status") {
+        const response = await rpc("didit_test_privacy_status", { p_user_id: actor.id });
+        if (!response.ok) return fail(503, "VERIFICATION_STATUS_UNAVAILABLE");
+        const privacy = await response.json();
+        const flags = ["consentActive", "cleanupPending", "currentConsent", "manualPending"];
+        if (!privacy || flags.some(flag => typeof privacy[flag] !== "boolean")) return fail(503, "VERIFICATION_STATUS_UNAVAILABLE");
+        return json({ ...state, ...Object.fromEntries(flags.map(flag => [flag, privacy[flag]])) });
+      }
       if (state.status === "review") return fail(409, "VERIFICATION_IN_REVIEW");
+
+      // Record the user's explicit choice BEFORE calling Didit. The SQL function
+      // owns the timestamp and version and serializes attempts with withdrawal.
+      // A retry/resume may use only an already recorded, still valid consent.
+      const accepted = body.consentAccepted === true && body.consentVersion === CONSENT_VERSION && LANGUAGES.has(body.language);
+      const consentResponse = await rpc("begin_didit_test_consent", {
+        p_user_id: actor.id, p_workflow_id: workflowId, p_version: accepted ? CONSENT_VERSION : null,
+        p_language: accepted ? body.language : null, p_origin: origin || "https://rentulo.eu", p_accepted: accepted,
+      });
+      if (!consentResponse.ok) return fail(503, "CONSENT_RECORD_FAILED");
+      const consent = await consentResponse.json();
+      if (["CONSENT_REQUIRED", "ERASURE_PENDING", "VERIFICATION_IN_REVIEW", "ACCOUNT_UNAVAILABLE"].includes(consent?.error)) return fail(409, consent.error);
+      if (!consent || !UUID.test(consent.id || "") || consent.version !== CONSENT_VERSION ||
+          !LANGUAGES.has(consent.language) || !TEST_ORIGINS.has(consent.origin) ||
+          typeof consent.given_at !== "string" || !Number.isFinite(Date.parse(consent.given_at)) ||
+          (consent.session_id != null && !UUID.test(consent.session_id))) return fail(503, "CONSENT_RECORD_FAILED");
+      const consentTime = new Date(consent.given_at).toISOString();
 
       // Stable, pseudonymous TEST reference. Didit can reuse an unfinished session.
       // Do not send names, addresses, contact data or biometric data to this endpoint.
       const vendorData = `rentulo-test:${actor.id}`;
       const upstream = await request(DIDIT_SESSION_URL, {
         method: "POST",
-        headers: { "x-api-key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
+        headers: { "x-api-key": apiKey, "Content-Type": "application/json", Accept: "application/json", "Idempotency-Key": consent.id },
         redirect: "error",
         signal: AbortSignal.timeout(15000),
         // Use only an already allowlisted origin, so browser session storage survives
         // the round trip on either TEST hostname. Ignore caller-supplied callbacks.
         body: JSON.stringify({ workflow_id: workflowId, vendor_data: vendorData,
-          callback: origin === "https://www.rentulo.eu" ? "https://www.rentulo.eu/nastaveni.html?didit=return" : CALLBACK_URL }),
+          callback: `${consent.origin}/nastaveni.html?didit=return`, language: consent.language,
+          biometric_consent: { given_at: consentTime, text_version: `${CONSENT_VERSION}-${consent.language}` } }),
       });
       if (!upstream.ok) return fail(502, "DIDIT_SESSION_CREATE_FAILED");
       const session = await upstream.json();
@@ -155,9 +193,6 @@ export function createDiditSessionHandler({ getEnv, request }) {
       }
       // If the previous attempt is unfinished, never replace it with a new
       // session while a terminal/review webhook might still be on its way.
-      if (state.status === "unfinished" && rows[0].session_id !== session.session_id) {
-        return fail(409, "SESSION_STATE_CHANGED");
-      }
       // Persist only the binding, never the hosted URL/token or provider data.
       // Fail closed if the profile was deactivated or verified in the meantime.
       const registered = await request(`${supabaseUrl}/rest/v1/rpc/register_didit_test_session`, {
@@ -165,12 +200,14 @@ export function createDiditSessionHandler({ getEnv, request }) {
         headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json", Accept: "application/json" },
         redirect: "error",
         signal: AbortSignal.timeout(10000),
-        body: JSON.stringify({ p_user_id: actor.id, p_session_id: session.session_id, p_workflow_id: workflowId }),
+        body: JSON.stringify({ p_user_id: actor.id, p_session_id: session.session_id, p_workflow_id: workflowId, p_consent_id: consent.id }),
       });
       if (!registered.ok) return fail(503, "SESSION_REGISTRATION_FAILED");
       const outcome = await registered.json();
       if (outcome === "review_pending") return fail(409, "VERIFICATION_IN_REVIEW");
       if (outcome === "account_unavailable") return fail(409, "ACCOUNT_UNAVAILABLE");
+      if (outcome === "consent_required") return fail(409, "CONSENT_REQUIRED");
+      if (outcome === "session_changed" || (state.status === "unfinished" && rows[0].session_id !== session.session_id)) return fail(409, "SESSION_STATE_CHANGED");
       if (outcome !== "registered" && outcome !== "existing") return fail(503, "SESSION_REGISTRATION_FAILED");
       // The hosted URL contains an access token. Return it only to its authenticated
       // caller. Never log it, the API key, the full response or identity data.
