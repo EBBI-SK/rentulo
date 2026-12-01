@@ -209,3 +209,11 @@ test("unsupported action cannot access account data", async () => {
   assert.equal((await s.send({ body: JSON.stringify({ action: "approve" }) })).status, 400);
   assert.equal(s.calls.length, 0);
 });
+
+test("www TEST callback returns to the same trusted browser origin", async () => {
+  const s = await setup();
+  const r = await s.send({ headers: { origin: "https://www.rentulo.eu", authorization: "Bearer user-jwt" },
+    body: JSON.stringify({ callback: "https://evil.test" }) });
+  assert.equal(r.status, 200);
+  assert.equal(JSON.parse(s.calls[3].init.body).callback, "https://www.rentulo.eu/nastaveni.html?didit=return");
+});
