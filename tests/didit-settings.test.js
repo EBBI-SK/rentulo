@@ -100,6 +100,17 @@ function harness(options = {}) {
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
+test("biometric consent uses the simplified wording in all five languages", async () => {
+  const prefixes = { cs: "Souhlasím, aby ", sk: "Súhlasím, aby ", en: "I consent to ", de: "Ich willige ein, dass ", pl: "Wyrażam zgodę na " };
+  for (const [language, prefix] of Object.entries(prefixes)) {
+    const h = harness({ language });
+    await h.init();
+    assert.ok(h.elements.get("identitySettingsConsentText").textContent.startsWith(prefix), language);
+    assert.equal(h.elements.get("identitySettingsConsent").checked, false, language);
+    assert.equal(h.elements.get("identitySettingsButton").disabled, true, language);
+  }
+});
+
 test("identity card is initially hidden, placed before payouts, and uses the existing settings design", () => {
   assert.match(html, /<section class="settings-card" id="identitySettingsSection" hidden>/);
   assert.ok(html.indexOf('id="identitySettingsSection"') < html.indexOf('id="connectSettingsSection"'));
