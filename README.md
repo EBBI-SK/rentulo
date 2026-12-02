@@ -2,6 +2,8 @@
 
 **Aktuálny technický prehľad: 2. 12. 2026 (Didit PROD technicky nasadený).** Podrobný stav, dôkazy nasadenia, bezpečnostné hranice a zostávajúce kroky sú v [HANDOVER.md](HANDOVER.md). Staršie verzie týchto súborov (august – október 2026) sú historické snímky v Git histórii, **nie aktuálne prevádzkové pokyny**.
 
+**Aktualizácia 2. 12. 2026 – bezpečnostný audit, bod 1:** Pri novej rezervácii sa databázovo vyžaduje platné overenie nájomcu aj prenajímateľa. Oprava nasadená a cielenými testami overená na TEST ([#219](https://github.com/EBBI-SK/rentulo/pull/219), 1312/1312 lokálnych testov) a PROD ([#220](https://github.com/EBBI-SK/rentulo/pull/220), 1132/1132). Cielená kontrola PROD: 0 verejných tabuliek bez RLS, 4/4 citlivých tabuliek a 8/8 Didit RPC bez kontrolovaných klientskych oprávnení, 5/5 cronov aktívnych a naposledy úspešných. Rozsah a hranice dôkazov v HANDOVER. PROD zostáva zatvorený a Didit LIVE spracúvanie vypnuté do právneho schválenia. Nasleduje bod 2 (GDPR a právne podmienky).
+
 **Rentulo** je platforma na prenájom vecí medzi **súkromnými osobami v Českej republike** (V1). Prevádzkovateľ: **EBBI s. r. o.**, Slovensko. Registrácia nie je obmedzená len na českú štátnu príslušnosť, samotné prenájmy vo V1 však prebiehajú iba v ČR. Rozhranie podporuje **CZ (predvolené), SK, EN, DE a PL**. Podnikatelia/PRO a dopyty patria až do budúcej verzie.
 
 ## Stav projektu
