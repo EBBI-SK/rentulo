@@ -6,7 +6,7 @@
 
   const COPY = {
     cs: {
-      consent: "Výslovně souhlasím, aby EBBI s. r. o. prostřednictvím Didit zpracovala biometrické údaje z mého selfie a dokladu (kontrola živosti a porovnání obličeje) pouze pro ověření totožnosti a plnoletosti. Relace se uchovává nejdéle jeden měsíc. Souhlas je dobrovolný; mohu zvolit ruční ověření bez automatické biometrie a souhlas zde kdykoli odvolat. Odvolání nemění zákonnost předchozího zpracování.",
+      consent: "Souhlasím, aby EBBI s. r. o. prostřednictvím Didit zpracovala biometrické údaje z mého selfie a dokladu (kontrola živosti a porovnání obličeje) pouze pro ověření totožnosti a plnoletosti. Relace se uchovává nejdéle jeden měsíc. Souhlas je dobrovolný; mohu zvolit ruční ověření bez automatické biometrie a souhlas zde kdykoli odvolat. Odvolání nemění zákonnost předchozího zpracování.",
       manual: "Požádat o ruční ověření",
       withdraw: "Odvolat biometrický souhlas",
       manualNote: "Žádost o ruční ověření jsme přijali. Domluvíme s vámi bezpečný postup e-mailem. Doklady ani selfie e-mailem neposílejte.",
@@ -25,7 +25,7 @@
       loadError: "Stav ověření se nepodařilo načíst. Zkuste to prosím znovu.", openError: "Ověření se nepodařilo otevřít. Zkuste to prosím znovu."
     },
     sk: {
-      consent: "Výslovne súhlasím, aby EBBI s. r. o. prostredníctvom Didit spracovala biometrické údaje z mojej selfie a dokladu (kontrola živosti a porovnanie tváre) výlučne na overenie totožnosti a plnoletosti. Relácia sa uchováva najviac jeden mesiac. Súhlas je dobrovoľný; môžem zvoliť ručné overenie bez automatickej biometriky a súhlas tu kedykoľvek odvolať. Odvolanie nemení zákonnosť predchádzajúceho spracúvania.",
+      consent: "Súhlasím, aby EBBI s. r. o. prostredníctvom Didit spracovala biometrické údaje z mojej selfie a dokladu (kontrola živosti a porovnanie tváre) výlučne na overenie totožnosti a plnoletosti. Relácia sa uchováva najviac jeden mesiac. Súhlas je dobrovoľný; môžem zvoliť ručné overenie bez automatickej biometriky a súhlas tu kedykoľvek odvolať. Odvolanie nemení zákonnosť predchádzajúceho spracúvania.",
       manual: "Požiadať o ručné overenie",
       withdraw: "Odvolať biometrický súhlas",
       manualNote: "Žiadosť o ručné overenie sme prijali. Bezpečný postup s vami dohodneme e-mailom. Doklady ani selfie neposielajte e-mailom.",
@@ -44,7 +44,7 @@
       loadError: "Stav overenia sa nepodarilo načítať. Skúste to znova.", openError: "Overenie sa nepodarilo otvoriť. Skúste to znova."
     },
     en: {
-      consent: "I explicitly consent to EBBI s. r. o. processing biometric data from my selfie and identity document through Didit (liveness and face comparison) solely to verify my identity and adulthood. The session is retained for no more than one month. Consent is voluntary; I may choose human verification without automated biometrics and withdraw consent here at any time. Withdrawal does not affect the lawfulness of earlier processing.",
+      consent: "I consent to EBBI s. r. o. processing biometric data from my selfie and identity document through Didit (liveness and face comparison) solely to verify my identity and adulthood. The session is retained for no more than one month. Consent is voluntary; I may choose human verification without automated biometrics and withdraw consent here at any time. Withdrawal does not affect the lawfulness of earlier processing.",
       manual: "Request human verification",
       withdraw: "Withdraw biometric consent",
       manualNote: "Your request for human verification has been received. We will arrange a secure procedure with you by email. Do not send documents or selfies by email.",
@@ -63,7 +63,7 @@
       loadError: "The verification status could not be loaded. Please try again.", openError: "Verification could not be opened. Please try again."
     },
     de: {
-      consent: "Ich willige ausdrücklich ein, dass EBBI s. r. o. über Didit biometrische Daten aus meinem Selfie und Ausweis (Lebenderkennung und Gesichtsvergleich) ausschließlich zur Prüfung meiner Identität und Volljährigkeit verarbeitet. Die Sitzung wird höchstens einen Monat gespeichert. Die Einwilligung ist freiwillig; ich kann eine manuelle Prüfung ohne automatisierte Biometrie wählen und die Einwilligung hier jederzeit widerrufen. Der Widerruf berührt nicht die Rechtmäßigkeit der vorherigen Verarbeitung.",
+      consent: "Ich willige ein, dass EBBI s. r. o. über Didit biometrische Daten aus meinem Selfie und Ausweis (Lebenderkennung und Gesichtsvergleich) ausschließlich zur Prüfung meiner Identität und Volljährigkeit verarbeitet. Die Sitzung wird höchstens einen Monat gespeichert. Die Einwilligung ist freiwillig; ich kann eine manuelle Prüfung ohne automatisierte Biometrie wählen und die Einwilligung hier jederzeit widerrufen. Der Widerruf berührt nicht die Rechtmäßigkeit der vorherigen Verarbeitung.",
       manual: "Manuelle Prüfung beantragen",
       withdraw: "Biometrische Einwilligung widerrufen",
       manualNote: "Ihr Antrag auf manuelle Prüfung ist eingegangen. Wir vereinbaren per E-Mail ein sicheres Verfahren. Senden Sie keine Ausweise oder Selfies per E-Mail.",
@@ -82,7 +82,7 @@
       loadError: "Der Prüfstatus konnte nicht geladen werden. Bitte versuchen Sie es erneut.", openError: "Die Prüfung konnte nicht geöffnet werden. Bitte versuchen Sie es erneut."
     },
     pl: {
-      consent: "Wyrażam wyraźną zgodę na przetwarzanie przez EBBI s. r. o. za pośrednictwem Didit danych biometrycznych z mojego selfie i dokumentu tożsamości (kontrola żywotności i porównanie twarzy) wyłącznie w celu potwierdzenia tożsamości i pełnoletności. Sesja jest przechowywana maksymalnie przez miesiąc. Zgoda jest dobrowolna; mogę wybrać weryfikację przez człowieka bez zautomatyzowanej biometrii i w każdej chwili wycofać tutaj zgodę. Wycofanie zgody nie wpływa na zgodność z prawem wcześniejszego przetwarzania.",
+      consent: "Wyrażam zgodę na przetwarzanie przez EBBI s. r. o. za pośrednictwem Didit danych biometrycznych z mojego selfie i dokumentu tożsamości (kontrola żywotności i porównanie twarzy) wyłącznie w celu potwierdzenia tożsamości i pełnoletności. Sesja jest przechowywana maksymalnie przez miesiąc. Zgoda jest dobrowolna; mogę wybrać weryfikację przez człowieka bez zautomatyzowanej biometrii i w każdej chwili wycofać tutaj zgodę. Wycofanie zgody nie wpływa na zgodność z prawem wcześniejszego przetwarzania.",
       manual: "Poproś o weryfikację przez człowieka",
       withdraw: "Wycofaj zgodę biometryczną",
       manualNote: "Otrzymaliśmy prośbę o weryfikację przez człowieka. Uzgodnimy z Tobą bezpieczną procedurę e-mailem. Nie wysyłaj dokumentów ani selfie e-mailem.",
