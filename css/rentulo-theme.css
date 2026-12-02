@@ -770,3 +770,61 @@ body[data-navigation-page="detail"] .message-card.warning strong,
 body[data-navigation-page="vysledky"] .nearby-results-banner.warning span {
   color: var(--rentulo-attention-ink) !important;
 }
+
+/* Identity verification: inline notice, reusing the shared action palette. */
+.rentulo-identity-notice {
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid #d4e3dc;
+  border-radius: 12px;
+  background: #edf5f1;
+  color: #173f35;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+.rentulo-identity-notice strong { display: block; margin-bottom: 4px; }
+.rentulo-identity-notice p { margin: 0 0 10px; }
+.rentulo-identity-notice .rentulo-publication-checklist {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+  display: grid;
+  gap: 10px;
+}
+.rentulo-publication-checklist li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.rentulo-publication-label, .rentulo-publication-icon, .rentulo-publication-status { font-weight: 700; }
+.rentulo-publication-icon { text-align: center; }
+.rentulo-publication-checklist li[data-status="done"] { --requirement-color: #0e5037; }
+.rentulo-publication-checklist li[data-status="missing"] { --requirement-color: var(--rentulo-attention-ink); }
+.rentulo-publication-checklist li[data-status="unknown"] { --requirement-color: #475b54; }
+.rentulo-publication-icon, .rentulo-publication-status { color: var(--requirement-color); }
+.rentulo-identity-notice .rentulo-publication-checklist p { margin: 2px 0 0; font-weight: 400; }
+.rentulo-identity-notice button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 9px 15px;
+  border: 1px solid #00835a;
+  border-radius: 10px;
+  background: #00835a;
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: normal;
+  text-align: center;
+}
+.rentulo-identity-notice button[hidden] { display: none; }
+.rentulo-identity-notice button:hover { background: #006846; border-color: #006846; }
+.rentulo-identity-notice button:disabled { opacity: .6; cursor: wait; }
+.rentulo-identity-notice button:focus-visible { outline: 2px solid #0e5037; outline-offset: 3px; }
+
+.rentulo-identity-return { color: #0e5037; font-weight: 800; text-decoration: underline; }

@@ -128,3 +128,66 @@ Pozor: hranica je kontrolná pomôcka; zákonný okamih začiatku lehoty sa via�
 
 - GDPR čl. 12, 30, 33–35, 37: https://eur-lex.europa.eu/eli/reg/2016/679/oj
 - DSA čl. 16, 17, 19–20: https://eur-lex.europa.eu/eli/reg/2022/2065/oj
+
+
+## Doplnenie 1. 12. 2026 – register spracovania overovania totožnosti (finálne predspúšťacie znenie V1.0 – návrh)
+
+**Stav:** právny a prevádzkový návrh pre pripravovaný release. Nie je potvrdením GDPR súladu ani aktivácie LIVE.
+
+| Položka | Návrh / skutočný TEST stav |
+|---|---|
+| Účel | Jednorazové overenie totožnosti a veku 18+ pred novou rezerváciou alebo zverejnením/aktiváciou ponuky, ochrana pred zneužitím účtov a podvodmi. Stripe Connect je samostatná podmienka výplat prenajímateľa. |
+| Prevádzkovateľ | EBBI s. r. o., kontakt `policy@rentulo.com`. |
+| Dotknuté osoby | Registrovaní používatelia, ktorí chcú ponúkať alebo požičiavať veci; prípadne osoby s neúspešným overením alebo žiadosťou o preskúmanie. |
+| Kategórie údajov | Doklad a údaje z dokladu, vek, selfie/živostné snímky, biometrická šablóna, výsledok porovnania, IP a zariadenie, bezpečnostné signály; minimalizované údaje súhlasu a výsledku. |
+| Právny základ | Návrh čl. 6 ods. 1 písm. f GDPR pre potrebnú nebiometrickú kontrolu a prevenciu podvodov (dokončiť LIA); čl. 6 ods. 1 písm. a a čl. 9 ods. 2 písm. a pre dobrovoľnú biometrickú cestu. Vyhodnotiť čl. 22 vzhľadom na blokovanie funkcií. |
+| Príjemcovia | Didit podľa DPA, jeho subprocesori, oprávnená podpora EBBI; minimalizovaný stav v Supabase. Žiadny doklad ani selfie sa nezobrazuje iným používateľom. |
+| Prenosy | Hlavná infraštruktúra Didit: AWS Írsko. Prevádzkové údaje ďalším subprocesorom aj mimo EHP; pozri maticu DPA a skutočný účet. |
+| Lehoty | Pozri `BOD02_GDPR_RETENCNA_POLITIKA_V1.md`, doplnenie z 1. 12. 2026. |
+| Opatrenia | Oddelenie TEST/PROD, RLS a serverové RPC, podpísaný webhook, kontrola session/workflow a používateľa, kontrola mena a veku, minimalizované výstupy; žiadne ukladané doklady/selfie v DB. |
+| Vlastník procesu | 2. 12. 2026 určený splnomocnený zástupca EBBI (prevádzka Rentulo, podpis DPA); konateľka zastupuje po zaškolení a pridelení oprávnení. Zodpovedá za individuálne overenie, ľudské preskúmanie, odvolanie súhlasu, výmaz a evidenciu rozhodnutí. Menovité poverenie uchovať interne. |
+
+### Evidencia právnych verzií a súhlasov
+
+- Pôvodné znenie V1.0 s uvedenou účinnosťou 1. 12. 2026 zostáva v Git histórii (predspúšťacie snapshoty TEST `f2e111a`, PROD `c44a34a2fd3f326cc1ec955236eeba98e7b44105`). Finálne predspúšťacie znenie zostáva V1.0 s plánovaným dátumom 2. 12. 2026, ktorý sa musí potvrdiť podľa skutočnej účinnosti. Ak sa termín posunie, upraviť všetky jazyky a dátum pred účinnosťou. Pri reálnom prenájme zachovať presné vtedy platné znenie z príslušného nasadenia, aj keď má rovnaké číslo verzie.
+- Registračný kontrakt a evidencia `gdpr_terms_acceptances` V1.0 zostávajú nezmenené. Nepotrebujeme nový SQL skript na zmenu čísla verzie. Pred nasadením zaarchivovať presné jazykové znenia a commit; zaznamenať skutočný čas účinnosti/nasadenia a podľa neho aj dôkazy o prijatí. Ak nie je jasné, ktoré znenie bolo prijaté, nepredpokladať prijatie nového znenia.
+- Pred zmenou podmienok existujúcim účtom oznámiť nové znenie; pri účtoch používaných na LIVE test zabezpečiť preukázateľné potvrdenie finálneho znenia pred novými úkonmi. Dôkaz zachytiť samostatne s dátumom, jazykom a identifikáciou presného znenia, napríklad archivovaným potvrdením účtu v existujúcom internom registri, bez zmeny starého záznamu. Staré potvrdenie 1.0 nepreukazuje prijatie nového znenia 1.0. Spôsob oznámenia a potvrdenia musí zodpovedať právnym požiadavkám.
+- Biometrický súhlas je samostatný. Registrácia a `gdpr_terms_acceptances` ho nepreukazujú. Zvolená cesta: samostatný informovaný súhlas Rentulo, serverový dôkaz času, verzie, jazyka a väzby na reláciu; Didit LIVE má navyše `Biometric consent = Always`. Náhľad Didit uvádza všeobecné maximum 12 mesiacov, skutočné nastavenie relácií je jeden mesiac podľa textov Rentulo. Pri chýbajúcom dôkaze neschváliť biometrický výsledok. Neukladať celé rozhodnutie, doklad ani selfie. Funkčný dôkaz, odvolanie a výmaz v LIVE ešte nepotvrdené.
+
+### Individuálne overenie a ľudské preskúmanie – prevádzkový návrh
+
+1. Žiadosť prijíma `policy@rentulo.com` z e-mailu účtu; autentizovať vlastníctvo účtu primerane a evidovať prijatie, dôvod, termín a vybavenie v existujúcom internom registri/prípade. Nežiadať kópiu dokladu bežným e-mailom.
+2. Ponúknuť bezplatnú alternatívu bez automatického biometrického porovnávania, v dostupnom jazyku (napr. dohodnutý bezpečný živý videohovor bez záznamu alebo osobná kontrola). Oprávnený človek vizuálne kontroluje originálny doklad, zhodu mena, vek 18+, platnosť a prítomnosť jeho držiteľa, bez vytvárania biometrickej šablóny alebo ukladania obrazov dokladu. Pri pochybnostiach vyžiadať bezpečnejšie overenie, nie svojvoľne schváliť.
+3. Evidovať iba nevyhnutný výsledok, metódu, dátum, oprávneného posudzovateľa, dôvod, referenciu na účet a oznámenie výsledku. Používateľ musí mať možnosť doplniť stanovisko alebo napadnúť rozhodnutie. Výsledok musí mať rovnaký účinok na existujúce brány ponuky/rezervácie ako riadne overenie Didit. Nevytvárať fiktívny Didit záznam, ani priamo ručne neprepisovať `is_verified` na obídenie brán.
+4. Pred prvým LIVE overením dokončiť dôveryhodný serverový zápis ľudského výsledku, ochranu pred samoschválením, zneplatnenie pri zmene mena/deaktivácii, ochranu pri paralelnom webhooku a úspešný TEST. Alternatíva musí byť prakticky dostupná bez neprimeranej nevýhody, nie iba odkaz na e-mail.
+5. Pri odmietnutí/odvolaní súhlasu neposudzovať odmietnutie ako podvod; zastaviť ďalšie biometrické spracovanie, posúdiť výmaz a existujúci minimálny dôkaz overenia, vybaviť bezpečnú alternatívu a nezasahovať do už vzniknutých záväzkov.
+
+**Blokátor LIVE:** reálne funkčná alternatíva, evidencia súhlasu a preukázateľný postup výmazu nie sú nasadené týmto textovým balíkom.
+
+### 1.–2. 12. 2026 – prevádzkový postup overovania (pripravené pre TEST)
+
+- Jeden stav overenia pre nájomcu aj prenajímateľa. Didit sa otvorí iba po samostatnom výslovnom súhlase zaznamenanom serverom (čas UTC s presnosťou ms, verzia `rentulo-biometric-v1-2026-12-02`, jazyk, účet a väzba na reláciu). Presné znenie piatich jazykov archivovať s commitom vydania. Súhlas nie je súčasťou registrácie. Ručná alternatíva je bezplatná, bez automatického biometrického porovnávania a bez zaznamenávania obrazu či zvuku. Výsledok oboch postupov podlieha kontrole totožnosti, mena a veku 18+.
+- **2. 12. 2026:** obsluhu zabezpečuje splnomocnený zástupca EBBI; zastúpenie konateľkou po zaškolení a pridelení potrebných oprávnení. Minimálne každý pracovný deň kontroluje existujúci register `gdpr_subject_requests` aj čakajúci výmaz v `didit_consent_attempts`; pri odvolaní súhlasu koná bez zbytočného odkladu. Na zákaznícke žiadosti reaguje bez zbytočného odkladu, podľa GDPR najneskôr do jedného mesiaca, prípadné predĺženie zdokumentuje. Žiadosti o samotné overenie vybavuje v primeranom čase bez diskriminácie oproti Didit. Funkčnosť kontaktu policy@rentulo.com, bezpečného spojenia a dostupnosti obsluhy je podmienka spustenia. Samotné vytvorenie riadku nie je doručenie e-mailu ani vykonanie výmazu.
+
+**Ručné overenie:** operator v SQL Editore svojho správneho projektu vyhľadá otvorené prípady `decision_reason='didit_manual_review_requested'` a ich aktuálny profil, kontaktuje používateľa na potvrdenom účte, overí kontrolu účtu (napr. jednorazová výzva cez potvrdený kontakt), dohodne osobnú alebo bezpečnú živú kontrolu originálu platného dokladu. Pri vzdialenej kontrole musí byť možné spoľahlivo posúdiť jeho pravosť a totožnosť; inak sa pokračuje osobne alebo iným rovnako spoľahlivým spôsobom. Nevyžadovať dokument alebo selfie e-mailom, neukladať kópiu, nenahrávať hovor, neukladať číslo dokladu/dátum narodenia. Po skutočnom overení kontroly účtu evidovať `identity_verified_at` v existujúcom prípade; zaznamenať pozorovaný `profiles.updated_at` pri kontrole. Iba oprávnený operátor po overení platnosti originálu, zhody mena a plnoletosti vykoná `public.complete_didit_test_manual_review(case_id, reviewer_id, observed_updated_at, approved, document_valid, adult_confirmed, name_matches)` v TEST SQL Editore ako postgres. Parametre sú skutočné zistenia, nie predvolené TRUE. Pri zamietnutí sa oznámi zrozumiteľný dôvod a možnosť preskúmania, prípad uzavrieť až po skutočnej odpovedi (`responded_at`). Zmenu mena alebo deaktiváciu rieši existujúca ochrana profilu; stará kontrola už neodomkne účet.
+
+**Výmaz a odvolanie:** po žiadosti sa dotknuté relácie zneplatnia pre ďalšie rozhodovanie, nedokončené overenie sa zruší. Minimálny už potvrdený výsledok sa neposudzuje ako biometrická šablóna; jeho ďalšiu nevyhnutnosť posúdi prevádzkovateľ na samostatnom právnom základe. Ak používateľ žiada výmaz aj tohto dôkazu, posúdiť ho samostatne. Pre prebiehajúce vytvorenia relácie treba skontrolovať aj prípadné neznáme ID. Záznamy čakajúce na výmaz:
+
+```sql
+select user_id, session_id, workflow_id, erasure_requested_at, erasure_case_id
+from public.didit_consent_attempts
+where erasure_requested_at is not null and erasure_confirmed_at is null
+order by erasure_requested_at;
+```
+
+Pred vykonaním výmazu u Didit preveriť aktívne právne pozastavenia k osobe, jej ponukám aj rezerváciám a právne povinnosti; nevymazávať zadržaný dôkaz bez individuálneho posúdenia. V správnom Didit Sandboxe vyhľadať relácie podľa presného `rentulo-test:<user_id>` aj evidovaných session ID (nikdy podľa samotného mena). Staršie relácie bez lokálneho súhlasu sa neobnovujú; overiť aj provider-side relácie bez lokálneho ID, doriešiť prípadné súbežné vytvorenie. V konzole odstrániť všetky dotknuté relácie, obrázky, video a biometrické šablóny; overiť potvrdenie poskytovateľa. Nezamieňať neprístupný odkaz alebo chybu s úspešným výmazom. Až po skutočnom potvrdení, kontrole všetkých dotknutých relácií a šablón a dobehne všetkých rozpracovaných požiadaviek vykonať `public.confirm_didit_test_erasure(user_id, reviewer_id, all_sessions_checked, templates_checked)` ako postgres. Ak provider ešte spracúva žiadosť alebo chýba dôkaz, stav ponechať čakajúci. Zaznamenať výsledok do existujúceho GDPR prípadu, informovať zákazníka a uzavrieť až po odpovedi. Pri deaktivácii či výmaze profilu zostáva obmedzený identifikátor na vykonanie provider-side výmazu; neexportovať ho do verejného repozitára ani bežného chatu.
+
+**Nasadenie a kontrola:** SQL `docs/sql/didit_identity_privacy_TEST.sql` patrí iba do TEST projektu. Overí referenciu projektu, predchádzajúce funkcie a neprítomnosť schválených historických TEST relácií. Po transakčnom nasadení aktualizovať `create-didit-session`. Stará Edge Function nevie zapísať reláciu bez súhlasu a nové UI bez nových príznakov neumožní otvoriť Didit. V TEST vykonať cielený test checkboxu, nebiometrickej žiadosti a výmazu; funkčné odblokovanie overiť iba syntetickým scenárom s konzistentným menom a vekom alebo skutočnou oprávnenou ručnou kontrolou. Žiadne nové skutočné doklady či selfie v Sandboxe. Neoznačovať ručný test za skutočné overenie osoby. SQL zatiaľ nebol vykonaný v PostgreSQL; statické testy nenahrádzajú skutočnú kontrolu migrácie a RLS.
+
+### Doložený stav 2. 12. 2026 – TEST a príprava PROD
+
+- Ručné schválenie: syntetická transakčná skúška existujúcej funkcie (`manual`, `Approved`, `true`), rollback potvrdený (`false`). Skutočná totožnosť nebola týmto testom potvrdená.
+- Výmaz: dotknuté Sandbox relácie odstránené; v konzole žiadne príslušné relácie a 0 biometrických šablón. Supabase TEST `pending_erasure = 0`. Ide o potvrdený testovací proces, nie o LIVE výmaz reálnych biometrických údajov.
+- Podpísaná DPA, verzia 9. 11. 2026, doložená v archíve EBBI. Čl. 8 upravuje mechanizmy prenosov, čl. 6 aj samostatné spracúvanie Didit, čl. 10 privacy erasure. E-mail o konkrétnych zárukách a rozsahu samostatného spracúvania pri vypnutom model training a fraud network odoslaný 2. 12.; odpoveď a schválenie LIA/DPIA ČAKAJÚ.
+- Produkčný kandidát je oddelený od TEST. Na `production` má nové spracovanie serverovú poistku `DIDIT_LIVE_ENABLED`, pred schválením neaktivovať. Produkčné ručné schválenie a výmaz používajú rovnaký existujúci register a funkcie s príponou/označením `live` (`complete_didit_live_manual_review`, `confirm_didit_live_erasure`, `rentulo-live:<user_id>`). Pozri HANDOVER.
+- Podľa tohto doplnenia sú uvedené TEST kroky hotové; staršie poznámky o nedokončenom TEST schválení/výmaze sú historické. Právna pripravenosť a funkčnosť PROD nie sú týmto doplnením potvrdené.
