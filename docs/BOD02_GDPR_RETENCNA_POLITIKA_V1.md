@@ -1,5 +1,14 @@
 # RENTULO V1 – Retenčná politika osobných údajov
 
+## Aktualizácia 2. 12. 2026 – schválený prevádzkový režim retencie V1
+
+EBBI potvrdila kontrolovaný ručný režim vykonávania už schválených pravidiel: žiadne nové automatické mazacie procesy ani nové administratívne rozhranie. Tento režim nenahrádza už schválené lehoty 1–16, povinnosti pri žiadostiach osôb, právne pozastavenia ani samostatné schválenie konkrétneho fyzického zásahu. Mesačná kontrola nie je dôvod na odklad naliehavého výmazu alebo zmeškanie zákonnej či schválenej lehoty.
+
+- **Každý pracovný deň:** oprávnená obsluha kontroluje existujúci register `gdpr_subject_requests`, čakajúci externý výmaz v `didit_consent_attempts`, blížiace sa lehoty a právne pozastavenia. Pri odvolaní súhlasu či oprávnenej žiadosti konať bez zbytočného odkladu. Zabezpečiť zastupovanie a reakciu aj pri naliehavých prípadoch mimo bežnej kontroly. Nevytvárať fiktívne potvrdenia ani označenia vybavenia.
+- **Raz mesačne:** v existujúcom procese vykonať čítací náhľad kandidátov podľa každej schválenej retenčnej lehoty, skontrolovať skutočný začiatok lehoty, výnimky, platby, právne nároky, právne pozastavenia, stav záloh a výmaz u dodávateľov; zodpovedná osoba schváli konkrétny rozsah a zabezpečí vykonanie včas. Ak krátka lehota vyžaduje skorší zásah, vykonať kontrolu skôr. Evidovať dátum, pravidlo, počty, rozhodnutie, operátora, vykonanie a kontrolu výsledku v existujúcej internej evidencii. Žiadne kópie mazaných osobných údajov v auditnom zápise.
+- **Didit:** nastavené maximum relácie jeden mesiac a `Delete with the session`; pri skončení účelu či oprávnenej žiadosti výmaz skôr. Čl. 10 podpísanej DPA (9. 11. 2026) rozlišuje prevádzkové zmazanie relácie a privacy erasure všetkých dotknutých šablón. Pri výmaze skontrolovať všetky relevantné relácie a šablóny aj prípadné súbežné vytváranie relácie. Zmluvné oznámenie prijatia výmazu neznamená dokončenie; uzavrieť až po preukázanom purge alebo prípustnom, zdokumentovanom zamedzení ďalšieho použitia a posúdení prípadných zákonných výnimiek. Zachovať nevyhnutný odkaz na nedokončený externý výmaz a existujúci minimálny dôkaz. Nevyžadovať ani neukladať doklady/selfie do Rentulo. Model training a fraud sharing ponechať vypnuté.
+- **Stav vykonania:** prevádzková metóda je schválená; nepreukazuje, že všetky čítacie náhľady, jednotlivé lehoty, mazacie zásahy alebo LIVE výmaz už boli prakticky vykonané. Využiť existujúce nástroje a otestované úzke procesy, neaktivovať plošne mazacie brány a nezasahovať do finančnej histórie. Reálny LIVE biometrický proces zostáva vypnutý do finálneho právneho schválenia.
+
 **Verzia internej politiky:** 1.0 – pravidlá V1 odsúhlasené EBBI
 **Dátum vypracovania a aktualizácie:** 20. 10. 2026
 **Stav:** INTERNÉ RETENČNÉ PRAVIDLÁ SCHVÁLENÉ 20. 10. 2026; technické vykonávanie podlieha TEST kontrolám a samostatnej aktivácii brán; verejný dátum účinnosti ešte nie je určený
