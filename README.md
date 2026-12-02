@@ -1,6 +1,6 @@
 # Rentulo
 
-**Aktuálny technický prehľad: 1. 12. 2026.** Podrobný stav, dôkazy nasadenia, bezpečnostné hranice a zostávajúce kroky sú v [HANDOVER.md](HANDOVER.md). Staršie verzie týchto súborov (august – október 2026) sú historické snímky v Git histórii, **nie aktuálne prevádzkové pokyny**.
+**Aktuálny technický prehľad: 2. 12. 2026.** Podrobný stav, dôkazy nasadenia, bezpečnostné hranice a zostávajúce kroky sú v [HANDOVER.md](HANDOVER.md). Staršie verzie týchto súborov (august – október 2026) sú historické snímky v Git histórii, **nie aktuálne prevádzkové pokyny**.
 
 **Rentulo** je platforma na prenájom vecí medzi **súkromnými osobami v Českej republike** (V1). Prevádzkovateľ: **EBBI s. r. o.**, Slovensko. Registrácia nie je obmedzená len na českú štátnu príslušnosť, samotné prenájmy vo V1 však prebiehajú iba v ČR. Rozhranie podporuje **CZ (predvolené), SK, EN, DE a PL**. Podnikatelia/PRO a dopyty patria až do budúcej verzie.
 
@@ -12,11 +12,11 @@
 - **SEO 19A–19C:** nasadené do PROD 10. 11. 2026 (PR #157); **19D – sprístupnenie indexovania a Search Console** až pri schválenom štarte.
 - **Zostáva pred štartom:** skutočný český end-to-end prenájom s platbou, PIN, vrátením a transferom; následné overenie pozvánky/hodnotenia; aktivácia a skúška produkčných SMS podľa osobitného rozhodnutia (plán deň pred štartom); finálny launch postup bez testovacích dát. Detailný zoznam a hranice overenia sú v HANDOVER.
 
-## Overovanie totožnosti (stav 1. 12. 2026)
+## Overovanie totožnosti (stav 2. 12. 2026)
 
 - TEST: PR #207–#213, posledný merge `f2e111a` pred právnym balíkom. Overenie Didit (doklad, plnoletosť, živostné a face-match kontroly, bezpečnostné signály) je jednorazová podmienka ponuky aj rezervácie. Stripe výplaty sú ďalšou podmienkou zverejnenia/aktivácie ponuky, nie prenájmu zo strany nájomcu. Koncept aj termín sa zachovajú.
 - TEST-only brány a webhooky sú oddelené od PROD. Otestované používateľské upozornenia, návraty a zamietnutie pri nezhode mena. Úspešný celý tok a odblokovanie účtu ešte nie sú potvrdené.
-- Finálne znenie V1.0: verejné texty a päť jazykov pripravené. Existujúca evidencia právnych dokumentov V1.0 sa nemení. Pred LIVE sú blokátory: preukázateľný biometrický súhlas, funkčná nebiometrická alternatíva a ľudská revízia, retencia/výmaz, DPA/LIA/DPIA, zosúladenie účinnosti a produkčný release. Neotvárať PROD iba na základe tohto textového balíka.
+- Finálne znenie V1.0: verejné texty a päť jazykov pripravené; evidencia právnych dokumentov V1.0 sa nemení. TEST implementuje samostatný súhlas, ručnú alternatívu a obsluhovaný výmaz. Didit Basic KYC V1 Live publikovaný 2. 12.; región EÚ (Írsko), retencia jeden mesiac, výmaz šablóny spolu s reláciou, DPA podpísaná a archivovaná. Produkčné secrets a webhook pripravené, nie funkčne overené. Obsluha EBBI určená. **ČAKÁ:** funkčné dokončenie ručnej kontroly a výmazu, schválenie LIA/DPIA a právnych textov pred reálnym spracovaním, samostatný PROD release a kontrolovaný test. Neotvárať PROD iba na základe tejto dokumentácie.
 
 ## Základné pravidlá V1
 
@@ -46,7 +46,7 @@ Rozhodujúce právne znenie je účinná verzia Obchodných podmienok, nie tento
 
 - **Frontend:** statické HTML/CSS/JavaScript, bez SPA frameworku.
 - **Backend:** Supabase Auth, PostgreSQL, RLS, RPC, Storage a Edge Functions; Vercel hosting a serverless SEO API.
-- **Integrácie:** Stripe, Didit (TEST Sandbox; LIVE zatiaľ blokovaný), Resend, BulkGate (produkčné SMS zatiaľ neaktivovať), Geoapify EU, OpenStreetMap, cron-job.org.
+- **Integrácie:** Stripe, Didit (TEST Sandbox; LIVE workflow publikovaný, integrácia PROD zatiaľ blokovaná), Resend, BulkGate (produkčné SMS zatiaľ neaktivovať), Geoapify EU, OpenStreetMap, cron-job.org.
 - `api/` – SEO stránky, SSR výsledkov a sitemap; `css/`, `js/` – UI, lokalizácie a klient.
 - `scripts/build-site.mjs` – oddelený TEST/PROD build; `scripts/seo-pages.json` – SEO katalóg.
 - `supabase/migrations/` – historické/TEST migračné zdroje; **na PROD nič nespúšťať automaticky**.
@@ -73,11 +73,11 @@ npm run build
 
 ## Ďalšie dôležité dokumenty
 
-- [HANDOVER.md](HANDOVER.md) – **aktuálny stav s doplnením k 1. 12. 2026**, čo je hotové, čo ostáva, presné prevádzkové pravidlá a dôkazy.
+- [HANDOVER.md](HANDOVER.md) – **aktuálny stav s doplnením k 2. 12. 2026**, čo je hotové, čo ostáva, presné prevádzkové pravidlá a dôkazy.
 - [Nasadenie hodnotení do PROD](docs/PLATFORM_REVIEWS_V1_PROD.md) – pôvodný release runbook; kroky „pred nasadením“ sú už **historicky vykonané** 12. 11. 2026.
 - [SEO 19A–19C PROD](docs/SEO_19_PROD_RELEASE_20261110.md) – zdrojový release plán; 19D je samostatný launch krok.
 - [POHODA provízie](docs/POHODA_PROVIZIE_TEST.md) – metodika exportu a výnimky, najmä ECB a potvrdené vrátenie.
 
 **Dôležité:** technické nasadenie ≠ potvrdený reálny prenájom ≠ oficiálne verejné spustenie. Stav jednotlivých oblastí je rozlíšený v HANDOVER.
 
-**Overovanie a ochrana údajov – balík TEST pripravený 1. 12. 2026:** Samostatný biometrický súhlas, bezplatná nebiometrická alternatíva, odvolanie a výmaz cez existujúci GDPR register. Nasadenie: `docs/sql/didit_identity_privacy_TEST.sql` + `create-didit-session`. Prevádzkový postup: `docs/BOD02_ETAPA1_GDPR_DSA_BEZPECNOST_TEST.md`. Pred LIVE zostáva potvrdiť migráciu, funkčný priebeh, reálnu obsluhu a právnu pripravenosť; nepoužiť TEST nastavenie v PROD.
+**Overovanie a ochrana údajov – balík TEST pripravený 1. 12. 2026:** Samostatný biometrický súhlas, bezplatná nebiometrická alternatíva, odvolanie a výmaz cez existujúci GDPR register. Nasadenie: `docs/sql/didit_identity_privacy_TEST.sql` + `create-didit-session`. Prevádzkový postup: `docs/BOD02_ETAPA1_GDPR_DSA_BEZPECNOST_TEST.md`. Stav právneho posúdenia: `docs/BOD02_ETAPA3_DODAVATELIA_DPA_DPIA_TEST.md`. Dňa 2. 12. potvrdené LIVE nastavenia, podpis DPA a obsluha. Samostatný PROD release a funkčné/právne potvrdenia ešte čakajú; nepoužiť TEST nastavenie v PROD.

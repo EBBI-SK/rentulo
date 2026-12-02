@@ -1,6 +1,6 @@
 # Rentulo – HANDOVER
 
-**Aktuálna technická a prevádzková odovzdávacia dokumentácia | stav k 12. 11. 2026.** Tento dokument nahrádza zastaraný októbrový snapshot. Dátum sa vzťahuje na nižšie uvedené doložené stavy; nie je tvrdením, že všetky externé služby boli práve teraz opätovne testované.
+**Aktuálna technická a prevádzková odovzdávacia dokumentácia | historický základ 12. 11. 2026, aktualizácia Didit 2. 12. 2026.** Tento dokument nahrádza zastaraný októbrový snapshot. Dátum sa vzťahuje na nižšie uvedené doložené stavy; nie je tvrdením, že všetky externé služby boli práve teraz opätovne testované.
 
 **Pravidlo interpretácie:** **NASADENÉ** = zmena bola skutočne aplikovaná na uvedenom prostredí; **OVERENÉ** = existuje zaznamenaný test konkrétneho správania; **ČAKÁ** = ešte neprebehlo potrebné reálne overenie alebo schválenie. Automatické testy, zelené CI, úspešný Vercel deploy, SQL `Success` a skutočný platený prenájom sú rozdielne dôkazy. Starý HANDOVER (august – október) je v Git histórii a špecializovaných `docs/` runbookoch; jeho niekdajšie pokyny nie sú aktuálne.
 
@@ -190,7 +190,7 @@ Vercel PROD **12. 11.**: projekt `rentulo-prod` sleduje vetvu **`production`**, 
 **Dokumentačný princíp:** tieto dve hlavné `.md` súbory sa majú aktualizovať pri významnom rozhodnutí alebo nasadení. Konkrétny dátum, vetva, PR/commit, či išlo o TEST alebo PROD, vykonaná SQL/funkcia a to, čo ešte čaká na reálny test, musia byť napísané jednoznačne. Detailné staré testovacie logy nie je potrebné pravidelne prepisovať alebo opätovne vykonávať; sú zachované v Git histórii a špecializovaných runbookoch.
 
 
-## Doplnenie 1. 12. 2026 – Didit, Stripe a finálne predspúšťacie znenie V1.0
+## Doplnenie 1.–2. 12. 2026 – Didit, Stripe a finálne predspúšťacie znenie V1.0
 
 **Tento doplnok má prednosť pred staršími stavmi v tomto dokumente.** Produkcia zostáva podľa dohodnutého postupu zatvorená; cieľ je kontrolovaný český test 2. 12. 2026, verejné otvorenie len po splnení všetkých blokátorov.
 
@@ -201,9 +201,9 @@ Vercel PROD **12. 11.**: projekt `rentulo-prod` sleduje vetvu **`production`**, 
 | Reálna úspešná identita | OTVORENÉ. S-0014: Sandbox Approved a simulované biometrické výsledky, Rentulo správne odmietlo nezhodu mena. Relácia aj šablóna odstránené v Didit. Žiadne nové skutočné doklady/selfie v Sandboxe. |
 | Finálne právne texty V1.0 | Návrh 2. 12. 2026, päť jazykov, aktualizované podmienky, GDPR, ako to funguje, registrácia a nastavenia. Pred PROD potvrdiť účinnosť a právne znenie. |
 | Právne znenia a akceptácie | Bez zmeny schémy a registračného kontraktu V1.0. Pred zmenou uložiť presné nasadené znenia, identifikáciu vydania a čas prechodu; aktuálny predspúšťací snapshot TEST `f2e111a`, PROD `c44a34a2fd3f326cc1ec955236eeba98e7b44105`. K starému prenájmu doložiť skutočne vtedy platné znenie z príslušného nasadenia. Existujúce akceptácie neprepisovať. Ak sa existujúci účet použije na nový LIVE úkon, preukázateľne ho oboznámiť s finálnym znením a zaznamenať nové potvrdenie tam, kde je potrebné; oddelene od starého potvrdenia. |
-| Súhlas a alternatíva | OTVORENÉ: serverový dôkaz samostatného informovaného súhlasu, jeho odvolanie, prakticky dostupná nebiometrická kontrola a ľudské preskúmanie so serverovo chráneným odblokovaním. Samotné texty neznamenajú splnenie. |
-| GDPR | Doplnené návrhy do existujúceho registra, DPA/LIA/DPIA a retencie. Doklad skutočnej DPA, záruk, schválenie DPIA a konkrétna zodpovedná osoba, retencia/výmaz a reálne vykonávanie otvorené. |
-| PROD | Neprenášať TEST účty, session, API kľúče ani SQL. Pripraviť samostatný LIVE release po splnení vyššie uvedených blokátorov. Zachovať všetky finančné a právne dôkazy starého reálneho testu; nevymazávať zaplatenú rezerváciu ani Stripe záznamy plošne. |
+| Súhlas a alternatíva | TEST implementácia samostatného súhlasu, odvolania, ručnej alternatívy a evidencie výmazu. Vytvorenie ručnej žiadosti (`received`, `manual`, `In Review`, `false`) potvrdené; funkčné ručné schválenie a úplný výmaz ešte nie. |
+| GDPR | 2. 12.: Business Terms & DPA podpísané a archivované, obsluha určená (splnomocnený zástupca EBBI; konateľka zastupuje po zaškolení). LIA/DPIA aktualizované ako návrh, právne schválenie, záruky prenosov a funkčné opatrenia zostávajú otvorené. Pozri existujúci GDPR dossier a register. |
+| Didit LIVE / PROD | 2. 12.: Basic KYC V1 Live publikovaný, EÚ (Írsko), jeden mesiac, `Biometric consent = Always`, `Delete with the session`, `Improve fraud models` vypnuté; minimalizácia výsledkov nastavená podľa potvrdenia operátora. `DIDIT_API_KEY`, `DIDIT_WORKFLOW_ID`, `DIDIT_WEBHOOK_SECRET` uložené v `rentulo-prod` podľa potvrdenia operátora; LIVE webhook vytvorený, jeho doručenie nie je overené. Kód zatiaľ TEST-only. Samostatný release, žiadne TEST účty/session/kľúče ani TEST SQL do PROD. Zachovať všetky finančné a právne dôkazy starého reálneho testu. |
 
 ### Zlúčený postup (bez opakovania už úspešných testov)
 
@@ -215,4 +215,18 @@ Vercel PROD **12. 11.**: projekt `rentulo-prod` sleduje vetvu **`production`**, 
 
 - Základ `main` / `35bf58854eb331bc3076c8ff505b3f663f051d95`. `docs/sql/didit_identity_privacy_TEST.sql` a aktualizácia `create-didit-session` pridávajú dôkaz samostatného súhlasu, odvolanie, obsluhovaný výmaz a ručné overenie. Existujúci webhook, rezervačné a platobné toky nemeníme. Päť jazykov, upozornenie o TEST údajoch v karte nastavení odstránené; skutočné TEST/LIVE guardy a označenie Sandbox u Didit zostávajú.
 - Ručné overenie a výmaz sa obsluhujú cez existujúci GDPR register, nie automatickým odblokovaním alebo automatickým mazaním. Postup: `docs/BOD02_ETAPA1_GDPR_DSA_BEZPECNOST_TEST.md`. Staré neoverené TEST relácie sa zachovajú na účely vybavenia výmazu, nemožno ich obnoviť bez nového súhlasu. Žiadny historický súhlas sa nedopisuje.
-- Pred PROD: vykonať SQL a cielené funkčné overenie v TEST; potvrdiť funkčnú ľudskú obsluhu, DPA/LIA/DPIA a LIVE nastavenia. V LIVE vydať samostatný skontrolovaný release; TEST SQL ani kľúče neaplikovať do PROD. Pripravená úprava nie je potvrdenie reálneho LIVE overenia ani právnej pripravenosti. Produkcia zatiaľ bez zmeny.
+- Pred PROD: overiť iba zatiaľ nedoložené funkčné kroky v TEST, najmä ručné schválenie a výmaz; potvrdiť právnu pripravenosť pred prvým skutočným biometrickým spracovaním vrátane kontrolovaného testu. V samostatnom LIVE release skontrolovať podpis webhooku, session/workflow väzby a dostupnosť systémových stavov všetkých štyroch kontrol aj pri minimalizovaných Returned data. TEST SQL ani kľúče neaplikovať do PROD. Produkcia zostáva zatvorená.
+
+### Záväzný postup 2. 12. 2026
+
+1. Dokončiť GDPR/LIA/DPIA a Didit LIVE; nastavenia a DPA hotové, funkčné opatrenia a právne schválenie ešte otvorené. Pred spracovaním reálnych biometrických údajov musí byť schválená DPIA, vrátane primeranosti a reálnej dostupnosti nebiometrickej alternatívy.
+2. Pripraviť a preniesť samostatný produkčný balík na `rentulo.com`, bez verejného otvorenia.
+3. Upratať produkčné testovacie údaje, zachovať účtovné a právne záznamy.
+4. Kontrolovaný reálny test v ČR vrátane úspešného overenia totožnosti až po splnení právnych podmienok.
+5. Vyhodnotiť výsledok a odstrániť zistené chyby.
+6. Skontrolovať overenie firmy v Meta.
+7. Skontrolovať Instagram a odpoveď podpory.
+8. Po splnení podmienok a výslovnom schválení verejne otvoriť Rentulo a povoliť indexovanie len `rentulo.com`.
+9. Pripraviť spustenie reklamnej kampane.
+
+Dnešná dokumentačná aktualizácia nemení aplikačný kód, SQL, verejné právne texty ani produkčné nastavenia. Nevytvárať nové vrstvy, neopakovať úspešné testy bez konkrétneho dôvodu. Každý bod uzavrieť až po doložení výsledku.
