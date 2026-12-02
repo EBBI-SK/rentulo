@@ -161,6 +161,41 @@
         </div>
       </section>
 
+      <section class="settings-card" id="identitySettingsSection" hidden>
+        <div class="settings-card-heading">
+          <h2 id="identitySettingsTitle">Ověření totožnosti</h2>
+          <p id="identitySettingsDescription">Pro nabízení a půjčování věcí je potřeba jednorázově ověřit vaši totožnost a plnoletost.</p>
+        </div>
+        <p class="profile-note" data-i18n="settings.identityPrivacyNote">Didit zpracovává doklad, selfie a biometrické údaje pro ověření totožnosti a plnoletosti. Biometrické ověření vyžaduje samostatný výslovný souhlas. Ověřovací relace u Didit mají nastavenou dobu uchování jeden měsíc; Rentulo neukládá snímky dokladů ani selfie.</p>
+        <p class="profile-note"><a class="rentulo-identity-return" href="ochrana-osobnich-udaju.html#overeni-totoznosti" data-i18n="settings.identityPrivacyLink" target="_blank" rel="noopener noreferrer">Informace o ochraně osobních údajů</a></p>
+        <p class="profile-note"><span data-i18n="settings.identityAlternative">Můžete zvolit bezplatné ruční ověření bez automatické biometrie. Tím ukončíte předchozí biometrické ověřování a odvoláte případný souhlas. Pro přezkoumání výsledku nebo pomoc nás kontaktujte. Doklady ani selfie neposílejte e-mailem.</span> <a class="rentulo-identity-return" href="mailto:policy@rentulo.com">policy@rentulo.com</a></p>
+        <div class="connect-status-row" role="status" aria-live="polite">
+          <span class="connect-status-label" id="identitySettingsStatusLabel">Stav</span>
+          <strong class="connect-status" id="identitySettingsStatus" data-status="loading">Načítám stav…</strong>
+        </div>
+        <p class="profile-note" id="identitySettingsNote" hidden></p>
+        <p class="profile-note" id="identitySettingsStripeNote" hidden></p>
+        <p class="profile-note" id="identitySettingsPrivacyStatus" role="status" aria-live="polite" hidden></p>
+        <div id="identitySettingsAction" hidden>
+          <label class="identity-consent" id="identitySettingsConsentRow" hidden>
+            <input id="identitySettingsConsent" type="checkbox" autocomplete="off" />
+            <span id="identitySettingsConsentText"></span>
+          </label>
+          <div class="actions">
+            <button type="button" class="primary-button" id="identitySettingsButton" disabled>
+              <span class="button-label-default" id="identitySettingsButtonLabel">Ověřit totožnost</span>
+              <span class="button-label-loading" id="identitySettingsButtonLoading">Otevírám Didit…</span>
+            </button>
+          </div>
+        </div>
+        <div class="actions" id="identitySettingsPrivacyActions" hidden>
+          <button type="button" class="secondary-button" id="identitySettingsManual" hidden disabled>Požádat o ruční ověření</button>
+          <button type="button" class="secondary-button" id="identitySettingsWithdraw" hidden disabled>Odvolat biometrický souhlas</button>
+        </div>
+        <p class="message" id="identitySettingsMessage" role="status" aria-live="polite" hidden></p>
+        <p class="profile-note" id="identitySettingsReturn" hidden><a class="rentulo-identity-return" id="identitySettingsReturnLink" href="/moje-nabidky.html"></a></p>
+      </section>
+
       <section class="settings-card" id="connectSettingsSection">
         <div class="settings-card-heading">
           <h2 id="connectSettingsTitle">Výplaty za pronájmy</h2>
@@ -298,5 +333,7 @@
   <script src="js/settings-page.js"></script>
   <script src="js/settings-language.js"></script>
   <script src="js/connect-settings.js"></script>
+  <script src="js/identity-required.js"></script>
+<script src="js/identity-settings.js"></script>
 </body>
 </html>

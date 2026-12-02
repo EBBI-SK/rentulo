@@ -1213,6 +1213,23 @@ const data = Array.isArray(updatedReservations)
       return true;
     }
 
+    function showOwnerPublicationRequirement(offerId, state) {
+      const gate = window.rentuloIdentityGate;
+      const anchor = document.getElementById("offer-" + offerId) || document.getElementById("accountMessage");
+      const target = gate.publicationTarget(state);
+      gate.show(anchor, "offer", state, target ? () => gate.go(ownerCurrentUser.id, { kind: "offer", offerId }, target) : null);
+    }
+
+    async function allowOfferPublication(client, offerId) {
+      const gate = window.rentuloIdentityGate;
+      if (!gate) return true;
+      gate.clear();
+      const state = await gate.checkPublication(client);
+      if (gate.publicationReady(state)) return true;
+      showOwnerPublicationRequirement(offerId, state);
+      return false;
+    }
+
     async function publishOffer(offerId) {
       const supabaseClient = getSupabaseClient();
 
@@ -1225,6 +1242,8 @@ const data = Array.isArray(updatedReservations)
         return;
       }
 
+      if (!await allowOfferPublication(supabaseClient, offerId)) return;
+
       const { error } = await supabaseClient
         .from("offers")
         .update({
@@ -1234,6 +1253,10 @@ const data = Array.isArray(updatedReservations)
 
       if (error) {
         console.error(error);
+        if (window.rentuloIdentityGate?.isPublicationError(error)) {
+          showOwnerPublicationRequirement(offerId, await window.rentuloIdentityGate.publicationAfterDenial(supabaseClient, error));
+          return;
+        }
         setAccountErrorMessage("offers.error.publish", "Nabídku se nepodařilo zveřejnit.");
         return;
       }
@@ -1265,6 +1288,8 @@ const data = Array.isArray(updatedReservations)
         return;
       }
 
+      if (newStatus === "active" && !await allowOfferPublication(supabaseClient, offerId)) return;
+
       const { data: updatedOffer, error } = await supabaseClient
         .from("offers")
         .update({ status: newStatus })
@@ -1274,6 +1299,10 @@ const data = Array.isArray(updatedReservations)
 
       if (error || !updatedOffer || updatedOffer.status !== newStatus) {
         console.error(error);
+        if (window.rentuloIdentityGate?.isPublicationError(error)) {
+          showOwnerPublicationRequirement(offerId, await window.rentuloIdentityGate.publicationAfterDenial(supabaseClient, error));
+          return;
+        }
         setAccountMessage(
           "offers.message.statusChangeErrorTitle",
           "Změnu stavu se nepodařilo uložit.",
@@ -2270,7 +2299,7 @@ function renderSimpleOffer(offer, requests) {
   `;
 
   return `
-    <div class="simple-offer-record" data-owner-offer-number="${escapeHtml(offer.offerNumber || "")}">
+    <div class="simple-offer-record" id="offer-${escapeHtml(offerId)}" data-owner-offer-number="${escapeHtml(offer.offerNumber || "")}">
       <article class="simple-offer-row">
         <div class="simple-offer-main">
           ${renderToolImage(offer)}
@@ -2334,6 +2363,10 @@ function renderSimpleOffer(offer, requests) {
         autoOpenActionOfferFromUrl();
       }
 
+      if (window.rentuloIdentityGate && /^#offer-[0-9a-f-]{36}$/i.test(window.location.hash || "")) {
+        const record = document.getElementById(window.location.hash.slice(1));
+        if (record) window.setTimeout(() => record.scrollIntoView({ block: "center" }), 0);
+      }
       window.setTimeout(refreshOwnerReservationCancellationCutoffs, 0);
     }
 

@@ -699,7 +699,14 @@ preview.innerHTML = `<img src="${dataUrl}" alt="${offerTranslate("offer.photoAlt
       }
     }
 
-    async function saveOffer(status) {
+    function showOfferPublicationRequirement(state) {
+      const gate = window.rentuloIdentityGate;
+      const target = gate.publicationTarget(state);
+      gate.show(document.getElementById("publishOfferButton").parentElement, "draft", state,
+        target ? () => saveOffer("active", target) : null);
+    }
+
+    async function saveOffer(status, setupAfter = null) {
       if (offerSaveInProgress) {
         return;
       }
@@ -711,6 +718,7 @@ preview.innerHTML = `<img src="${dataUrl}" alt="${offerTranslate("offer.photoAlt
         return;
       }
 
+      window.rentuloIdentityGate?.clear();
       if (!validateOfferForm()) {
         return;
       }
@@ -742,19 +750,30 @@ preview.innerHTML = `<img src="${dataUrl}" alt="${offerTranslate("offer.photoAlt
           return;
         }
 
+        const identityGate = window.rentuloIdentityGate;
+        if (status !== "draft" && !setupAfter && identityGate) {
+          const state = await identityGate.checkPublication(supabaseClient);
+          if (!identityGate.publicationReady(state)) {
+            offerSaveInProgress = false;
+            setOfferSavingState(false, status);
+            showOfferPublicationRequirement(state);
+            return;
+          }
+        }
+        const savedStatus = setupAfter ? "draft" : status;
         const pickupAddress = getPickupAddress();
         const pickupCoordinates = await geocodePickupAddress(supabaseClient, pickupAddress, status !== "draft");
         const uploadedPhoto = await uploadOfferPhoto(supabaseClient, supabaseUser.id);
         uploadedPhotoPath = uploadedPhoto.path;
         const supabaseOffer = createSupabaseOfferObject(
-          status,
+          savedStatus,
           supabaseUser,
           uploadedPhoto.url,
           pickupAddress,
           pickupCoordinates
         );
 
-        const { error } = await supabaseClient
+        const { data, error } = await supabaseClient
           .from("offers")
           .insert(supabaseOffer)
           .select()
@@ -765,11 +784,12 @@ preview.innerHTML = `<img src="${dataUrl}" alt="${offerTranslate("offer.photoAlt
         }
 
         try {
-          sessionStorage.setItem("rentuloOfferSaved", status);
+          sessionStorage.setItem("rentuloOfferSaved", savedStatus);
         } catch (_error) {
           // Continue after a successful save even when session storage is unavailable.
         }
 
+        if (setupAfter && data?.id && identityGate?.go(supabaseUser.id, { kind: "offer", offerId: data.id }, setupAfter)) return;
         window.location.href = "moje-nabidky.html";
       } catch (error) {
         if (uploadedPhotoPath) {
@@ -808,6 +828,11 @@ preview.innerHTML = `<img src="${dataUrl}" alt="${offerTranslate("offer.photoAlt
             "Polohu místa vyzvednutí se teď nepodařilo ověřit. Zkuste to prosím znovu.",
             "error"
           );
+          return;
+        }
+
+        if (window.rentuloIdentityGate?.isPublicationError(error)) {
+          showOfferPublicationRequirement(await window.rentuloIdentityGate.publicationAfterDenial(supabaseClient, error));
           return;
         }
 

@@ -480,3 +480,8 @@ html[data-focus-input="pointer"] .field select:focus {
 /* BOD 13: compact opt-in for transactional reservation SMS. */
 .settings-sms-choice { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; line-height: 1.5; }
 .settings-sms-choice input { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 2px; }
+
+/* Separate, unchecked biometric choice; reuse existing settings typography. */
+.identity-consent { display:flex; align-items:flex-start; gap:9px; margin:12px 0; font-size:14px; line-height:1.5; cursor:pointer; }
+.identity-consent[hidden] { display:none; }
+.identity-consent input { width:17px; height:17px; flex:0 0 17px; margin-top:3px; accent-color:var(--rentulo-primary, #00865f); }

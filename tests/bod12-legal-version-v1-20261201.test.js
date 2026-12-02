@@ -17,7 +17,7 @@ function dictionary() {
 test("legal V1.0 effective date and neutral presentation are consistent in all languages", () => {
   const t = dictionary();
   const s = read("js/i18n.js");
-  const date = {cs: "1. 12. 2026", sk: "1. 12. 2026", en: "1 December 2026", de: "1. Dezember 2026", pl: "1 grudnia 2026"};
+  const date = {cs: "2. 12. 2026", sk: "2. 12. 2026", en: "2 December 2026", de: "2. Dezember 2026", pl: "2 grudnia 2026"};
   const keys = ["terms.warning", "privacy.warning", "terms.section15.item3", "privacy.s13p2", "registration.termsVersionNote"];
   for (const k of keys) {
     assert.equal((s.match(new RegExp('"' + k.replace(/\./g, "\\.") + '":', "g")) || []).length, 5, k);

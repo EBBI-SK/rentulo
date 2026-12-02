@@ -117,3 +117,35 @@ Rozlišujeme: **(a)** kontakty potrebné iba na realizáciu prenájmu, **(b)** n
 - [Rím I – nariadenie (ES) č. 593/2008, najmä čl. 6](https://eur-lex.europa.eu/eli/reg/2008/593/oj)
 
 Tento dokument je **interné schválenie pravidiel a postup ich technického vykonávania**; sám osebe nie je potvrdením úplného právneho súladu ani dokončenia všetkých integračných kontrol.
+
+
+## Doplnenie 1. 12. 2026 – identita a biometrika Didit (finálne predspúšťacie znenie V1.0 – návrh)
+
+| Kategória | Navrhovaná lehota a postup |
+|---|---|
+| Relácia Didit (doklad, selfie, liveness, výsledky, šablóna) | Jeden mesiac podľa konfigurácie aplikácie; 2. 12. 2026 potvrdené pre LIVE aj Sandbox. Pri dôvode vymazať skôr. `Delete with the session` potvrdené; skutočný výmaz všetkých dotknutých údajov ešte funkčne overiť. Pri DSAR/odvolaní preveriť výmaz všetkých príslušných relácií a prípadnej šablóny/person profilu, nie iba poslednej relácie. |
+| Aktuálny dôkaz overenia v Rentulo | Minimalizovaný výsledok, väzba na účet a metóda počas používania platného overenia. Po ukončení účtu alebo zneplatnení posúdiť konkrétnu nevyhnutnosť ďalšieho uchovania, obvykle najviac 3 roky od posledného relevantného právneho vzťahu. |
+| Dôkaz biometrického súhlasu | Serverom preukázaný čas, verzia presného znenia, jazyk, stav, väzba na reláciu, prípadné odvolanie. Po dobu spracúvania a následne iba nevyhnutne na preukázanie súladu/ochranu nárokov, spravidla najviac 3 roky po ukončení relevantného vzťahu. Pri neúspešnom pokuse preveriť zbytočné údaje do 1 mesiaca po definitívnom uzavretí; zachovať iba osobitne odôvodnený dôkaz. |
+| Ručná kontrola | Bez ukladaných snímok a videozáznamu; minimálny záznam o kontrole, osobe posudzovateľa, čase, výsledku a dôvode. Rovnaké retenčné pravidlo ako pre platné overenie. |
+| Dôkaz výmazu a DSAR | Evidovať minimum: čas žiadosti, identifikáciu prípadu, vykonanie, odpoveď/ potvrdenie poskytovateľa a právny dôvod prípadnej výnimky. Nepreberať raw payload, doklad ani selfie do záznamu. |
+
+### Prevádzkový postup výmazu
+
+- TEST relácia S-0014 bola 1. 12. 2026 odstránená v Didit; konzola potvrdila aj odstránenie šablóny. Už doručené webhooky tým nie sú vymazané; neprezentovať výmaz jednej relácie ako úplný výmaz osoby.
+- Na žiadosť alebo pri ukončení účtu autentizovať žiadateľa a zaznamenať prípad podľa existujúceho DSAR procesu. V konzole Didit v správnej aplikácii vyhľadať všetky relácie používateľa podľa stabilnej serverovej vendor referencie, skontrolovať prípadné zachované šablóny, bloklist a profil. Vykonať potrebný výmaz (pri práve na výmaz použiť príslušný privacy erasure postup), overiť potvrdenie a zapísať výsledok. Rozlíšiť účtovné/právne záznamy Rentulo, nezávislé spracovanie poskytovateľa a jednotlivé odôvodnené výnimky.
+- **Pôvodný technický nedostatok TEST (pred doplnením `didit_consent_attempts`):** `didit_verification_sessions` eviduje iba jednu aktuálnu reláciu na účet. Pri novom pokuse, zmene mena alebo deaktivácii sa lokálny záznam môže odstrániť, ale údaje v Didit tým nezmiznú. Pred LIVE zabezpečiť spoľahlivú väzbu na všetky relácie a povinný proces overenia externého výmazu pred stratou identifikátora. Nevytvárať automatický výmaz, ktorý obíde právne pozastavenie alebo finančné povinnosti.
+- Všetky uvedené lehoty sú návrh na schválenie, nie potvrdenie aktívneho cron čistenia. Overiť ich reálne vykonávanie a evidenciu. Existujúce pravidlá finančnej a zmluvnej retencie ani automatické mazacie brány týmto balíkom nemeníme.
+
+### Doplnenie – dôkaz overenia, súhlasu a výmazu (1. 12. 2026, návrh pre štart)
+
+`didit_consent_attempts` obsahuje iba obmedzené technické a časové údaje pre preukázanie súhlasu a vybavenie výmazu. Neobsahuje obrazy dokladov, selfie, šablóny, číslo dokladu, dátum narodenia, token ani celé rozhodnutie poskytovateľa. Odkaz na poskytovateľa môže prežiť zrušenie účtu len na nevyhnutnú dobu. Prevádzkovateľ kontroluje čakajúce výmazy podľa postupu v `BOD02_ETAPA1_GDPR_DSA_BEZPECNOST_TEST.md`. Dňa 2. 12. 2026 v LIVE potvrdené: EÚ (Írsko), jeden mesiac, `Delete with the session`, `Improve fraud models` vypnuté; zdieľanie fraud signals vypnuté podľa záznamu z 1. 12. Nastavenia nepreukazujú skutočný výmaz; ten zostáva otvorený. Obsluhu a jej zastupovanie určuje aktualizovaný existujúci GDPR register. Všeobecné maximum 12 mesiacov v náhľade súhlasu Didit nemení nastavenú jednomesačnú retenciu.
+
+Mesačná kontrola minimalizácie: nepotrebné neúspešné a neaktívne pokusy po definitívnom uzavretí posúdiť na odstránenie do jedného mesiaca; nikdy neodstrániť jediný odkaz na nevyriešený provider-side výmaz. Po potvrdenom výmaze ponechať iba dôkaz nevyhnutný pre preukázanie spracovania, súhlasu, vybavenia žiadosti a ochranu právnych nárokov. Pri ukončení vzťahu posúdiť lehotu podľa verejného oznámenia (spravidla najviac tri roky, iba odôvodnené výnimky). V aktívnom účte zachovať aktuálne minimálne overenie. Pri mesačnom posúdení a individuálnom schválení zmazať nepotrebné uzavreté záznamy; žiadne plošné mazanie, žiadna automatická zmena overenosti či finančných záznamov. Posúdiť aj súvisiace prípady v GDPR registri, existujúce retenčné pravidlá a právne pozastavenia. Oprávnený operátor zaznamená vykonaný krok a dôvod; pre prvú verziu ide o kontrolovaný ručný proces, nie automatický retenčný worker.
+
+### Doložený stav 2. 12. 2026 – TEST a príprava PROD
+
+- Ručné schválenie: syntetická transakčná skúška existujúcej funkcie (`manual`, `Approved`, `true`), rollback potvrdený (`false`). Skutočná totožnosť nebola týmto testom potvrdená.
+- Výmaz: dotknuté Sandbox relácie odstránené; v konzole žiadne príslušné relácie a 0 biometrických šablón. Supabase TEST `pending_erasure = 0`. Ide o potvrdený testovací proces, nie o LIVE výmaz reálnych biometrických údajov.
+- Podpísaná DPA, verzia 9. 11. 2026, doložená v archíve EBBI. Čl. 8 upravuje mechanizmy prenosov, čl. 6 aj samostatné spracúvanie Didit, čl. 10 privacy erasure. E-mail o konkrétnych zárukách a rozsahu samostatného spracúvania pri vypnutom model training a fraud network odoslaný 2. 12.; odpoveď a schválenie LIA/DPIA ČAKAJÚ.
+- Produkčný kandidát je oddelený od TEST. Na `production` má nové spracovanie serverovú poistku `DIDIT_LIVE_ENABLED`, pred schválením neaktivovať. Produkčné ručné schválenie a výmaz používajú rovnaký existujúci register a funkcie s príponou/označením `live` (`complete_didit_live_manual_review`, `confirm_didit_live_erasure`, `rentulo-live:<user_id>`). Pozri HANDOVER.
+- Podľa tohto doplnenia sú uvedené TEST kroky hotové; staršie poznámky o nedokončenom TEST schválení/výmaze sú historické. Právna pripravenosť a funkčnosť PROD nie sú týmto doplnením potvrdené.
