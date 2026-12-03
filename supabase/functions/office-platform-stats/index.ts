@@ -71,7 +71,7 @@ async function selectCommissionRateCache(tx: any, days: string[]) {
            to_char(rate_day,'YYYY-MM-DD') as rate_day, rate_scaled::text as rate_scaled
     from public.office_commission_ecb_rates
     where conversion_day in (
-      select value::date from jsonb_array_elements_text(${JSON.stringify(days)}::jsonb)
+      select value::date from jsonb_array_elements_text(${JSON.stringify(days)}::text::jsonb)
     )
   `;
 }
@@ -90,7 +90,7 @@ async function saveCommissionRateCache(rows: CommissionRateRow[]) {
     await tx`
       insert into public.office_commission_ecb_rates(conversion_day, rate_day, rate_scaled)
       select day::date, rate_day::date, rate_scaled::bigint
-      from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
+      from jsonb_to_recordset(${JSON.stringify(rows)}::text::jsonb)
         as rates(day text, rate_day text, rate_scaled text)
       order by day
       on conflict (conversion_day) do nothing
