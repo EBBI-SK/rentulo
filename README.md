@@ -1,5 +1,22 @@
 # Rentulo
 
+## 3. 12. 2026 – Financie Office: oprava kurzov ECB
+
+- Rentulo PR #231 (9693f4c) a #232 (4433ba4).
+- Historické kurzy sa ukladajú do office_commission_ecb_rates.
+- RLS aktívne, bez klientskych oprávnení.
+- Opravené odovzdávanie JSON parametrov.
+- Lokálne testy 1142/1142 PASS, CI a Preview úspešné.
+- TEST SQL: uloženie, nemennosť kurzu, RLS a prepočet PASS.
+- Edge Function office-platform-stats nasadená iba do PROD.
+- Office Production: príjmy 2,86 EUR, náklady 479,16 EUR,
+  výsledok -476,30 EUR, DPH § 7a 63,01 EUR.
+- Pri novom nedostupnom kurze sa výsledok nevymýšľa.
+- Bez zmien rezervácií, platieb, Stripe, dizajnu a POHODA exportu.
+- Databázové overenie TEST prebehlo dodatočne po prvom PROD SQL.
+  Úplný test Edge Function prebehol v PROD.
+
+
 **Aktuálny technický prehľad: 2. 12. 2026 (Didit PROD technicky nasadený).** Podrobný stav, dôkazy nasadenia, bezpečnostné hranice a zostávajúce kroky sú v [HANDOVER.md](HANDOVER.md). Staršie verzie týchto súborov (august – október 2026) sú historické snímky v Git histórii, **nie aktuálne prevádzkové pokyny**.
 
 **Aktualizácia 2. 12. 2026 – Didit, znenie súhlasu a aktuálny stav:** začiatok biometrického súhlasu zjednodušený na „Souhlasím“ / „Súhlasím“ a zodpovedajúce znenia EN/DE/PL. TEST [#227](https://github.com/EBBI-SK/rentulo/pull/227), merge `e8f46e8`; PROD [#228](https://github.com/EBBI-SK/rentulo/pull/228), merge `6088373`; na oboch vetvách 37/37 cielených testov, CI na PR úspešné, Vercel nasadenia po merge READY. České znenie vizuálne potvrdené na rentulo.eu. Bez zmeny rozsahu súhlasu, SQL, Edge Functions alebo identifikačných brán. Podrobnosti v HANDOVER.
