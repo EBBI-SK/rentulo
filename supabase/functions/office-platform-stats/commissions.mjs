@@ -1,5 +1,5 @@
-// Read-only operational commission overview. The accounting export remains
-// authoritative for manual adjustments and POHODA documents.
+// Operational commission overview. Only public reference rates may be persisted.
+// The accounting export remains authoritative for manual adjustments and POHODA documents.
 const MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const DATE = /^20\d{2}-\d{2}-\d{2}$/;
 const ECB = 'https://data-api.ecb.europa.eu/service/data/EXR/D.CZK.EUR.SP00.A';
@@ -53,14 +53,46 @@ export async function fetchCommissionRates(first,last,fetcher=globalThis.fetch){
   }
   return rates;
 }
-function euroCents(czk, day, rates){
-  // Use the last published day strictly BEFORE the confirmed return, not the
-  // payment day, today's rate, or a monthly average. Round each source to cents.
+// Store the selected reference date AND rate for each conversion day, not
+// a financial total. In particular, a cached older observation is never
+// guessed to be the latest available rate for a new conversion day.
+function priorRate(day, rates){
   for(let age=1;age<=7;age++){
-    const rate=rates.get(shiftDay(day,-age));
-    if(rate>0n)return (BigInt(czk)*100n*1_000_000n+rate/2n)/rate;
+    const rateDay=shiftDay(day,-age),rate=rates.get(rateDay);
+    if(rate>0n)return {day,rate_day:rateDay,rate_scaled:String(rate)};
   }
-  throw Error('Prior ECB rate unavailable');
+  return null;
+}
+function validatedCache(rows, days){
+  if(!Array.isArray(rows))throw Error('Invalid stored ECB rates');
+  const requested=new Set(days),resolved=new Map();
+  for(const row of rows){
+    if(!row||!requested.has(row.day)||resolved.has(row.day)||
+      !validDay(row.rate_day)||row.rate_day>=row.day||row.rate_day<shiftDay(row.day,-7)||
+      typeof row.rate_scaled!=='string'||!/^[1-9]\d{0,11}$/.test(row.rate_scaled)){
+      throw Error('Invalid stored ECB rate');
+    }
+    resolved.set(row.day,BigInt(row.rate_scaled));
+  }
+  return resolved;
+}
+async function resolveCommissionRates(days, fetcher, cache){
+  const resolved=cache?validatedCache(await cache.read(days),days):new Map();
+  const missing=days.filter(day=>!resolved.has(day));
+  if(!missing.length)return resolved;
+  const observations=await fetchCommissionRates(missing[0],missing.at(-1),fetcher);
+  const selected=missing.map(day=>priorRate(day,observations)).filter(Boolean);
+  if(selected.length){
+    // Concurrent first reads cannot overwrite a previously selected historical
+    // rate. Always use the actual persisted values returned by the writer.
+    const stored=cache?await cache.save(selected):selected;
+    for(const [day,rate] of validatedCache(stored,selected.map(row=>row.day)))resolved.set(day,rate);
+  }
+  if(days.some(day=>!resolved.has(day)))throw Error('Prior ECB rate unavailable');
+  return resolved;
+}
+function euroCents(czk, rate){
+  return (BigInt(czk)*100n*1_000_000n+rate/2n)/rate;
 }
 export async function extensionChargeVerified(row,secret,fetcher=globalThis.fetch,signal=AbortSignal.timeout(3000)){
   if(!/^(sk|rk)_live_/.test(secret||'')||!/^ch_[A-Za-z0-9_-]+$/.test(row.charge_id||'')||
@@ -77,7 +109,7 @@ export async function extensionChargeVerified(row,secret,fetcher=globalThis.fetc
       c.refunds?.object==='list' && c.refunds.has_more===false && Array.isArray(c.refunds.data) && c.refunds.data.length===0;
   }catch{return false;}
 }
-export async function summarizeCommissions(rows,month,{stripeSecret,stripeFetch=globalThis.fetch,ecbFetch=globalThis.fetch}={}){
+export async function summarizeCommissions(rows,month,{stripeSecret,stripeFetch=globalThis.fetch,ecbFetch=globalThis.fetch,rateCache}={}){
   if(!validCommissionMonth(month)||!Array.isArray(rows))throw Error('Invalid commission summary input');
   const groups=[],extensions=[];let review=0;
   const seen=new Set(),duplicates=new Set();
@@ -113,9 +145,9 @@ export async function summarizeCommissions(rows,month,{stripeSecret,stripeFetch=
   let eur=0n,state=review?'review':'complete';
   if(groups.length){
     try{
-      const days=groups.map(g=>g.day).sort();
-      const rates=await fetchCommissionRates(days[0],days.at(-1),ecbFetch);
-      for(const g of groups)eur+=euroCents(g.czk,g.day,rates)*BigInt(g.count);
+      const days=[...new Set(groups.map(g=>g.day))].sort();
+      const rates=await resolveCommissionRates(days,ecbFetch,rateCache);
+      for(const g of groups)eur+=euroCents(g.czk,rates.get(g.day))*BigInt(g.count);
       if(eur>BigInt(Number.MAX_SAFE_INTEGER))throw Error('Invalid EUR total');
     }catch{state='rate_unavailable';}
   }
