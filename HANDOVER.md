@@ -1,5 +1,22 @@
 # Rentulo – HANDOVER
 
+## 3. 12. 2026 – Financie Office: oprava kurzov ECB
+
+- Rentulo PR #231 (9693f4c) a #232 (4433ba4).
+- Historické kurzy sa ukladajú do office_commission_ecb_rates.
+- RLS aktívne, bez klientskych oprávnení.
+- Opravené odovzdávanie JSON parametrov.
+- Lokálne testy 1142/1142 PASS, CI a Preview úspešné.
+- TEST SQL: uloženie, nemennosť kurzu, RLS a prepočet PASS.
+- Edge Function office-platform-stats nasadená iba do PROD.
+- Office Production: príjmy 2,86 EUR, náklady 479,16 EUR,
+  výsledok -476,30 EUR, DPH § 7a 63,01 EUR.
+- Pri novom nedostupnom kurze sa výsledok nevymýšľa.
+- Bez zmien rezervácií, platieb, Stripe, dizajnu a POHODA exportu.
+- Databázové overenie TEST prebehlo dodatočne po prvom PROD SQL.
+  Úplný test Edge Function prebehol v PROD.
+
+
 **Aktuálna technická a prevádzková odovzdávacia dokumentácia | stav aktualizovaný 2. 12. 2026 (Didit PROD technicky nasadený).** Tento dokument nahrádza zastaraný októbrový snapshot. Dátum sa vzťahuje na nižšie uvedené doložené stavy; nie je tvrdením, že všetky externé služby boli práve teraz opätovne testované.
 
 **Pravidlo interpretácie:** **NASADENÉ** = zmena bola skutočne aplikovaná na uvedenom prostredí; **OVERENÉ** = existuje zaznamenaný test konkrétneho správania; **ČAKÁ** = ešte neprebehlo potrebné reálne overenie alebo schválenie. Automatické testy, zelené CI, úspešný Vercel deploy, SQL `Success` a skutočný platený prenájom sú rozdielne dôkazy. Starý HANDOVER (august – október) je v Git histórii a špecializovaných `docs/` runbookoch; jeho niekdajšie pokyny nie sú aktuálne.
