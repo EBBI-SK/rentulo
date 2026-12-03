@@ -199,7 +199,7 @@ export async function checkBulkGateCredit(getEnv, fetcher = globalThis.fetch) {
   }
 }
 
-export function createStatsHandler({ getEnv, createCounter, readProcesses, readRecentEmail, readCommissionRows, ecbFetch,
+export function createStatsHandler({ getEnv, createCounter, readProcesses, readRecentEmail, readCommissionRows, ecbFetch, rateCache,
   stripeFetch = globalThis.fetch, notificationFetch = globalThis.fetch,
   now = () => new Date() }) {
   return async function statsHandler(request) {
@@ -230,7 +230,7 @@ export function createStatsHandler({ getEnv, createCounter, readProcesses, readR
       try {
         if (typeof readCommissionRows !== 'function') throw Error('Commission reader unavailable');
         const summary = await summarizeCommissions(await readCommissionRows(month), month, {
-          stripeSecret:getEnv('STRIPE_SECRET_KEY'),stripeFetch,ecbFetch
+          stripeSecret:getEnv('STRIPE_SECRET_KEY'),stripeFetch,ecbFetch,rateCache
         });
         return response({source:'rentulo-prod',view:'commissions',month,timezone:PRAGUE,...summary});
       } catch {

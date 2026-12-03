@@ -1,4 +1,5 @@
-// Read-only aggregates from Rentulo PROD for authenticated Rentulo Office server.
+// Aggregates from Rentulo PROD for authenticated Rentulo Office server.
+// Financial records remain read-only; only verified public ECB rates may be persisted.
 // Deploy ONLY to project tfvgxrdjrpicgtvovehl with --no-verify-jwt: a dedicated
 // 256-bit header secret is verified inside the handler. Never invoke in a browser.
 // Neither the secret Supabase key nor individual records are returned.
@@ -53,6 +54,49 @@ async function processDatabase(dbUrl: string) {
       .catch(error => { processDbPromise = null; throw error; });
   }
   return processDbPromise;
+}
+
+// Server-only storage of public ECB observations selected for conversion days.
+// This is independent of financial records; reads/writes happen only within the
+// existing authenticated PROD commissions view after source verification.
+type CommissionRateRow = { day: string; rate_day: string; rate_scaled: string };
+async function commissionRateDatabase() {
+  const dbUrl = env('SUPABASE_DB_URL') || '';
+  if (!dbUrl || env('SUPABASE_URL') !== PROD_SUPABASE_URL) throw Error('Rate storage unavailable');
+  return processDatabase(dbUrl);
+}
+async function selectCommissionRateCache(tx: any, days: string[]) {
+  return tx`
+    select to_char(conversion_day,'YYYY-MM-DD') as day,
+           to_char(rate_day,'YYYY-MM-DD') as rate_day, rate_scaled::text as rate_scaled
+    from public.office_commission_ecb_rates
+    where conversion_day in (
+      select value::date from jsonb_array_elements_text(${JSON.stringify(days)}::jsonb)
+    )
+  `;
+}
+async function readCommissionRateCache(days: string[]) {
+  const db = await commissionRateDatabase();
+  return db.begin('read only', async (tx: any) => {
+    await tx`set local statement_timeout = '1500ms'`;
+    return selectCommissionRateCache(tx, days);
+  });
+}
+async function saveCommissionRateCache(rows: CommissionRateRow[]) {
+  const db = await commissionRateDatabase();
+  return db.begin(async (tx: any) => {
+    await tx`set local statement_timeout = '1500ms'`;
+    await tx`set local lock_timeout = '1000ms'`;
+    await tx`
+      insert into public.office_commission_ecb_rates(conversion_day, rate_day, rate_scaled)
+      select day::date, rate_day::date, rate_scaled::bigint
+      from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
+        as rates(day text, rate_day text, rate_scaled text)
+      order by day
+      on conflict (conversion_day) do nothing
+    `;
+    return selectCommissionRateCache(tx, rows.map(row => row.day));
+  });
 }
 
 // Closed reservations only; financial evidence stays inside the trusted server.
@@ -278,6 +322,7 @@ async function readRecentEmail(current: Date): Promise<boolean> {
 runtime.serve(createStatsHandler({
   readProcesses, readRecentEmail, readCommissionRows,
   ecbFetch: globalThis.fetch,
+  rateCache: { read: readCommissionRateCache, save: saveCommissionRateCache },
   getEnv: env,
   createCounter() {
     const key = readDatabaseKey();
