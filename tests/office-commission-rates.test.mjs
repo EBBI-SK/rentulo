@@ -122,3 +122,16 @@ test('SQL only stores the confirmed historical rate and never modifies financial
   assert.match(writer,/on conflict \(conversion_day\) do nothing/);
   assert.doesNotMatch(writer,/public\.(payments|reservations|reservation_extensions)/);
 });
+
+// Postgres.js 3.4.7 infers JSONB for a parameter used directly with ::jsonb
+// and applies JSON.stringify again to an already serialized string. Force
+// the bound parameter to TEXT; only PostgreSQL casts the text to JSONB.
+test('ECB SQL parameters bind serialized JSON as text before casting to JSONB',()=>{
+  const source=readFileSync(new URL('../supabase/functions/office-platform-stats/index.ts',import.meta.url),'utf8');
+  const read=source.split('async function selectCommissionRateCache')[1].split('async function readCommissionRateCache')[0];
+  const save=source.split('async function saveCommissionRateCache')[1].split('// Closed reservations only')[0];
+  assert.ok(read.includes('jsonb_array_elements_text(${JSON.stringify(days)}::text::jsonb)'));
+  assert.ok(save.includes('jsonb_to_recordset(${JSON.stringify(rows)}::text::jsonb)'));
+  assert.ok(!read.includes('${JSON.stringify(days)}::jsonb'));
+  assert.ok(!save.includes('${JSON.stringify(rows)}::jsonb'));
+});
