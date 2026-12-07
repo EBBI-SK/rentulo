@@ -1,5 +1,11 @@
 # Rentulo – HANDOVER
 
+## 7. 12. 2026 – Ručné overenie totožnosti: TEST upozornenia
+
+- PR #234, merge `c6048ca102cb29588e441b9baf6ac502e30b500d`; 1324/1324 lokálnych testov PASS, GitHub CI a obe Vercel kontroly úspešné, TEST READY. `docs/sql/20261207_didit_manual_review_notifications_TEST.sql` aplikovaný raz v projekte `vspposovhdgvbeukoivh` (**APPLIED / DO NOT RERUN**); `..._TEST_VERIFY.sql` vrátil PASS a testovacie záznamy boli rollbacknuté. Funkcia `monitor-reservation-notifications` nasadená iba do TEST pomocou existujúcej konfigurácie.
+- Praktické overenie: 7. 12. 08:48:06 UTC žiadosť prijatá cez rentulo.eu bez biometrického súhlasu. Outbox `sent`, jeden pokus, 08:50:24 UTC, bez chyby. Operátor potvrdil doručenie e-mailu [TEST] do `support@rentulo.com` o 09:50 SEČ. Bez posielania testovacích udalostí do produkčného Office; bez nového cronu.
+- Potvrdené je upozornenie o žiadosti, nie samotné schválenie totožnosti. Žiadosti, doklady ani selfie nepremiestňovať do e-mailu. PROD nasadený samostatne cez PR #235; Office cez PR #52. Neopakovať úspešné SQL bez konkrétneho dôvodu.
+
 **Aktuálna technická a prevádzková odovzdávacia dokumentácia | historický základ 12. 11. 2026, aktualizácia Didit 2. 12. 2026.** Tento dokument nahrádza zastaraný októbrový snapshot. Dátum sa vzťahuje na nižšie uvedené doložené stavy; nie je tvrdením, že všetky externé služby boli práve teraz opätovne testované.
 
 **Pravidlo interpretácie:** **NASADENÉ** = zmena bola skutočne aplikovaná na uvedenom prostredí; **OVERENÉ** = existuje zaznamenaný test konkrétneho správania; **ČAKÁ** = ešte neprebehlo potrebné reálne overenie alebo schválenie. Automatické testy, zelené CI, úspešný Vercel deploy, SQL `Success` a skutočný platený prenájom sú rozdielne dôkazy. Starý HANDOVER (august – október) je v Git histórii a špecializovaných `docs/` runbookoch; jeho niekdajšie pokyny nie sú aktuálne.
