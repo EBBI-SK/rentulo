@@ -1,5 +1,12 @@
 # Rentulo – HANDOVER
 
+## 7. 12. 2026 – Ručné overenie totožnosti: smerovanie na policy@rentulo.com
+
+- **Rozsah:** spoločný modul `supabase/functions/_shared/didit-manual-review-email.mjs` smeruje interné upozornenie o ručnom overení na `policy@rentulo.com` (From: Rentulo GDPR, To, Reply-To). Existujúci technický monitoring zostáva na support@. Bez zmeny databázy, cronov, fronty, idempotencie, podpísaných Office udalostí, právnych textov alebo identity. Pôvodné doručené žiadosti sa neposielajú znovu.
+- **TEST:** PR #238, merge `5823c7973367ed1a8ec16fd298c7105a37a83943`, 1324/1324 lokálnych testov PASS, GitHub CI a obe Vercel Preview úspešné. `monitor-reservation-notifications` nasadená do `vspposovhdgvbeukoivh`. Operátor potvrdil novú testovaciu žiadosť a doručenie e-mailu [TEST] do policy@ o 12:05 SEČ; v support@ zostali len staršie správy o 09:50 a 10:20. Bez prenosu TEST udalosti do produkčného Office.
+- **PROD:** PR #239, merge `b0390a01493aadb8148918c8f1d7df0a7c630e66`, 1157/1157 lokálnych testov PASS, GitHub CI a obe Vercel Preview úspešné. Nasadená iba `monitor-reservation-notifications-prod` do `tfvgxrdjrpicgtvovehl`. Čítací dotaz operátora potvrdil `rentulo-prod-notification-monitor-5min` active=true, status=succeeded, end_time 2026-12-07 11:20:00.120975 UTC. Tento dôkaz potvrdzuje beh cronu, nie doručenie e-mailu v PROD. Prvé nové reálne doručenie potvrdíme pri skutočnej žiadosti; nevytvárať umelé PROD prípady.
+- **Ďalšia schválená etapa (zatiaľ nerealizovaná):** Office príjem rentulo@ (zákaznícka komunikácia), support@ (technické upozornenia bez duplicitných prípadov), policy@ (GDPR a overovanie, iba administrátor); ebbi@ebbi.sk mimo Office. Preposielanie vo Webglobe až po bezpečnom spracovaní a testoch, originál ponechať v schránke. Staršie záznamy nižšie o doručení do support@ zachovávajú históriu.
+
 ## 7. 12. 2026 – Ručné overenie totožnosti: automatické upozornenia (TEST/PROD)
 
 - **TEST:** PR #234, merge `c6048ca102cb29588e441b9baf6ac502e30b500d`; 1324/1324 lokálnych testov PASS, CI a Vercel úspešné. `docs/sql/20261207_didit_manual_review_notifications_TEST.sql` aplikovaný, `..._TEST_VERIFY.sql` vrátil PASS; testovacie záznamy z overovacieho SQL boli rollbacknuté. Edge Function `monitor-reservation-notifications` nasadená iba do TEST (`vspposovhdgvbeukoivh`). Skutočná testovacia žiadosť 08:48:06 UTC, e-mail sent na prvý pokus 08:50:24 UTC; doručenie do schránky potvrdené o 09:50 SEČ. TEST neodosiela udalosti do produkčnej kancelárie.
