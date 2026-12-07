@@ -28,8 +28,11 @@ const accepted = () => Response.json({ id: 'mock-mail' }, { status: 200 });
 test('manual review email contains no request UUID, customer data, or sensitive link', () => {
   for (const environment of ['test', 'prod']) {
     const body = manualReviewEmail(EVENT, environment);
-    assert.deepEqual(body.to, ['support@rentulo.com']);
-    assert.equal(body.from, 'Rentulo Monitoring <support@rentulo.com>');
+    assert.deepEqual(body.to, ['policy@rentulo.com']);
+    assert.equal(body.from, 'Rentulo GDPR <policy@rentulo.com>');
+    assert.equal(body.reply_to, 'policy@rentulo.com');
+    assert.ok(!JSON.stringify(body).includes('support@rentulo.com'));
+    assert.ok(!('cc' in body) && !('bcc' in body));
     assert.equal(body.subject.startsWith('[TEST]'), environment === 'test');
     assert.ok(!JSON.stringify(body).includes(EVENT));
     assert.ok(!JSON.stringify(body).includes('12345678-'));
@@ -49,6 +52,10 @@ test('email worker confirms only provider acceptance and acknowledges its own le
   assert.deepEqual(result, { ok: true, claimed: 1, sent: 1, retry: 0, ack_failed: 0 });
   assert.equal(request.url, 'https://api.resend.com/emails');
   assert.equal(request.redirect, 'error');
+  const payload = JSON.parse(request.body);
+  assert.deepEqual(payload.to, ['policy@rentulo.com']);
+  assert.equal(payload.reply_to, 'policy@rentulo.com');
+  assert.ok(!('cc' in payload) && !('bcc' in payload));
   assert.equal(request.headers['Idempotency-Key'], expectedKey('test'));
   assert.ok(!request.body.includes('private@example.invalid'));
   assert.ok(!request.body.includes('PRIVATE'));
