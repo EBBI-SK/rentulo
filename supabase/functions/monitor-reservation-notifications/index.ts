@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { dispatchManualReviewEmails } from "../_shared/didit-manual-review-email.mjs";
 
 // BOD 12 / P1-4: independent, explicitly enabled TEST-only alert transport.
 // The existing cron-job.org TEST monitor calls this endpoint (not GitHub schedule).
@@ -121,56 +122,64 @@ runtime.serve(async (request: Request) => {
   }
 
   const admin = createClient(url, serviceKey);
-  let claimed;
+  const manualTask = dispatchManualReviewEmails({ admin, apiKey: resendKey, environment: "test" })
+    .then((result) => { if (!result.ok) console.error("Manual review email dispatch deferred"); })
+    .catch(() => { console.error("Manual review email dispatch unavailable"); });
+  // Wait for the independent manual-request queue even if the existing monitor fails.
   try {
-    claimed = await admin.rpc("claim_reservation_notification_monitor_alerts", {
-      p_limit: MAX_BATCH,
-    }).abortSignal(AbortSignal.timeout(DB_TIMEOUT_MS));
-  } catch {
-    console.error("monitor-reservation-notifications: alert claim failed");
-    return json({ error: "Monitor database unavailable" }, 503);
-  }
-  if (claimed.error || !Array.isArray(claimed.data)) {
-    console.error("monitor-reservation-notifications: alert claim failed");
-    return json({ error: "Monitor database unavailable" }, 503);
-  }
-  const pending = claimed.data as Alert[];
-  let next = 0;
-  const result = { ok: true, claimed: pending.length, sent: 0, retried: 0, ack_failures: 0 };
-
-  async function processAlert(alert: Alert): Promise<void> {
-    const delivery = await sendAlert(alert, resendKey, TEST_ALERT_FROM);
+    let claimed;
     try {
-      const ack = await admin.rpc("finish_reservation_notification_monitor_alert", {
-        p_alert_key: alert.alert_key,
-        p_claim_token: alert.claim_token,
-        p_generation: alert.alert_generation,
-        p_sent: delivery.sent,
-        p_error: delivery.error || null,
+      claimed = await admin.rpc("claim_reservation_notification_monitor_alerts", {
+        p_limit: MAX_BATCH,
       }).abortSignal(AbortSignal.timeout(DB_TIMEOUT_MS));
-      if (ack.error || ack.data !== true) {
+    } catch {
+      console.error("monitor-reservation-notifications: alert claim failed");
+      return json({ error: "Monitor database unavailable" }, 503);
+    }
+    if (claimed.error || !Array.isArray(claimed.data)) {
+      console.error("monitor-reservation-notifications: alert claim failed");
+      return json({ error: "Monitor database unavailable" }, 503);
+    }
+    const pending = claimed.data as Alert[];
+    let next = 0;
+    const result = { ok: true, claimed: pending.length, sent: 0, retried: 0, ack_failures: 0 };
+
+    async function processAlert(alert: Alert): Promise<void> {
+      const delivery = await sendAlert(alert, resendKey, TEST_ALERT_FROM);
+      try {
+        const ack = await admin.rpc("finish_reservation_notification_monitor_alert", {
+          p_alert_key: alert.alert_key,
+          p_claim_token: alert.claim_token,
+          p_generation: alert.alert_generation,
+          p_sent: delivery.sent,
+          p_error: delivery.error || null,
+        }).abortSignal(AbortSignal.timeout(DB_TIMEOUT_MS));
+        if (ack.error || ack.data !== true) {
+          result.ack_failures++;
+          console.error("monitor-reservation-notifications: alert acknowledgement failed");
+          return;
+        }
+      } catch {
         result.ack_failures++;
         console.error("monitor-reservation-notifications: alert acknowledgement failed");
         return;
       }
-    } catch {
-      result.ack_failures++;
-      console.error("monitor-reservation-notifications: alert acknowledgement failed");
-      return;
+      if (delivery.sent) result.sent++;
+      else result.retried++;
     }
-    if (delivery.sent) result.sent++;
-    else result.retried++;
-  }
 
-  async function drain(): Promise<void> {
-    while (next < pending.length) await processAlert(pending[next++]);
-  }
-  await Promise.all(Array.from(
-    { length: Math.min(MAX_CONCURRENCY, pending.length) }, () => drain()
-  ));
+    async function drain(): Promise<void> {
+      while (next < pending.length) await processAlert(pending[next++]);
+    }
+    await Promise.all(Array.from(
+      { length: Math.min(MAX_CONCURRENCY, pending.length) }, () => drain()
+    ));
 
-  if (result.retried > 0 || result.ack_failures > 0) {
-    return json({ ...result, ok: false }, 503);
+    if (result.retried > 0 || result.ack_failures > 0) {
+      return json({ ...result, ok: false }, 503);
+    }
+    return json(result);
+  } finally {
+    await manualTask;
   }
-  return json(result);
 });

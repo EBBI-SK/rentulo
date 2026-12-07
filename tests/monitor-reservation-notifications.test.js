@@ -30,10 +30,15 @@ async function invokeMonitor({
   environmentSecret = secret, apiKey = 'test-resend-key',
   providerStatus = 200, providerThrows = false,
   rpcError = false, ackError = false, method = 'POST',
+  manualRows = [], manualRpcError = false, manualAckError = false,
+  manualProviderThrows = false,
 } = {}) {
   let handler;
   const rpcCalls = [];
   const externalCalls = [];
+  const manualRpcCalls = [];
+  const manualExternalCalls = [];
+  const { dispatchManualReviewEmails } = await import('../supabase/functions/_shared/didit-manual-review-email.mjs');
   const environment = {
     SUPABASE_URL: url,
     SUPABASE_SERVICE_ROLE_KEY: 'service-test-key',
@@ -45,6 +50,14 @@ async function invokeMonitor({
     rpc(name, payload) {
       return {
         abortSignal() {
+          if (name === 'claim_didit_manual_review_emails') {
+            manualRpcCalls.push({ name, payload });
+            return Promise.resolve(manualRpcError ? { data: null, error: { message: 'test' } } : { data: manualRows, error: null });
+          }
+          if (name === 'finish_didit_manual_review_email') {
+            manualRpcCalls.push({ name, payload });
+            return Promise.resolve({ data: !manualAckError, error: null });
+          }
           rpcCalls.push({ name, payload });
           if (rpcError) return Promise.resolve({ data: null, error: { message: 'test' } });
           if (name === 'claim_reservation_notification_monitor_alerts') {
@@ -61,6 +74,14 @@ async function invokeMonitor({
   const context = vm.createContext({
     Deno: { serve(fn) { handler = fn; }, env: { get(key) { return environment[key]; } } },
     createClient() { return admin; },
+    // This VM strips imports. Supply the real imported module, with mock transport.
+    dispatchManualReviewEmails(args) {
+      return dispatchManualReviewEmails({ ...args, fetchImpl: async (endpoint, options) => {
+        manualExternalCalls.push({ endpoint, options });
+        if (manualProviderThrows) throw new Error('simulated manual mail timeout');
+        return new Response(JSON.stringify({ id: 'resend-manual-test-id' }), { status: 200 });
+      } });
+    },
     crypto: webcrypto,
     Response, AbortSignal, TextEncoder,
     fetch: async (endpoint, options) => {
@@ -78,6 +99,7 @@ async function invokeMonitor({
   }));
   return {
     status: response.status, body: await response.json(), rpcCalls, externalCalls,
+    manualRpcCalls, manualExternalCalls,
   };
 }
 
@@ -140,6 +162,10 @@ test('P1-4: monitor blocks PROD and incorrect secrets before any database or ema
   assert.equal(missingEmail.status, 503);
   assert.equal(missingEmail.rpcCalls.length, 0);
   assert.equal(missingEmail.externalCalls.length, 0);
+  for (const blocked of [prod, badSecret, missingEmail]) {
+    assert.equal(blocked.manualRpcCalls.length, 0);
+    assert.equal(blocked.manualExternalCalls.length, 0);
+  }
 });
 
 test('P1-4: idle queue sends nothing; active problem sends limited operational detail', async () => {
@@ -148,6 +174,8 @@ test('P1-4: idle queue sends nothing; active problem sends limited operational d
   assert.equal(idle.body.claimed, 0);
   assert.equal(idle.externalCalls.length, 0);
   assert.equal(idle.rpcCalls.length, 1);
+  assert.equal(idle.manualRpcCalls.length, 1);
+  assert.equal(idle.manualExternalCalls.length, 0);
 
   const active = await invokeMonitor({ alerts: [alert('dead:1')] });
   assert.equal(active.status, 200);
@@ -192,4 +220,38 @@ test('P1-4: never attempts to send more than five alert emails per monitor tick'
   assert.equal(results.externalCalls.length, 5);
   assert.equal(results.rpcCalls.length, 6);
   assert.equal(results.rpcCalls[0].payload.p_limit, 5);
+});
+
+const manualRow = {
+  event_id: 'didit:manual:12345678-1234-4234-8234-123456789abc:requested',
+  claim_token: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+};
+
+test('P1-4: manual review integration delivers and acknowledges a TEST request independently', async () => {
+  const results = await invokeMonitor({ alerts: [alert('dead:1')], manualRows: [manualRow] });
+  assert.equal(results.status, 200);
+  assert.equal(results.body.sent, 1);
+  assert.equal(results.externalCalls.length, 1);
+  assert.equal(results.manualExternalCalls.length, 1);
+  const request = results.manualExternalCalls[0];
+  assert.equal(request.endpoint, 'https://api.resend.com/emails');
+  assert.match(JSON.parse(request.options.body).subject, /^\[TEST\]/);
+  assert.ok(!request.options.body.includes(manualRow.event_id));
+  assert.equal(results.manualRpcCalls[1].payload.p_sent, true);
+  assert.equal(results.manualRpcCalls[1].payload.p_claim_token, manualRow.claim_token);
+});
+
+test('P1-4: manual review integration remains independent when either queue fails', async () => {
+  const oldQueueFailed = await invokeMonitor({ rpcError: true, manualRows: [manualRow] });
+  assert.equal(oldQueueFailed.status, 503);
+  assert.equal(oldQueueFailed.manualExternalCalls.length, 1);
+  assert.equal(oldQueueFailed.manualRpcCalls[1].payload.p_sent, true);
+  const manualFailed = await invokeMonitor({ alerts: [alert('dead:1')], manualRows: [manualRow], manualProviderThrows: true });
+  assert.equal(manualFailed.status, 200);
+  assert.equal(manualFailed.body.sent, 1);
+  assert.equal(manualFailed.manualRpcCalls[1].payload.p_sent, false);
+  const manualClaimFailed = await invokeMonitor({ alerts: [alert('dead:1')], manualRpcError: true });
+  assert.equal(manualClaimFailed.status, 200);
+  assert.equal(manualClaimFailed.body.sent, 1);
+  assert.equal(manualClaimFailed.manualExternalCalls.length, 0);
 });
