@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { dispatchOfficeEvents } from "../_shared/rentulo-office-dispatch.mjs";
+import { dispatchManualReviewEmails } from "../_shared/didit-manual-review-email.mjs";
 
 // RENTULO / BOD 11: independent notification monitoring for PROD ONLY.
 // TEST monitor remains unchanged at monitor-reservation-notifications.
@@ -194,6 +195,18 @@ runtime.serve(async (request: Request) => {
   // Email alerts and Office transport start independently. No early return from
   // the monitoring path can prevent Office from draining its outbox.
   const monitorTask = runSupportEmailMonitor(admin, resendKey);
+  // Manual-review email has its own durable lease; never gate Office transport or
+  // the existing operational alert monitor on its result.
+  const manualTask = (async () => {
+    try {
+      const manual = await dispatchManualReviewEmails({
+        admin, apiKey: resendKey, environment: "prod",
+      });
+      if (!manual.ok) console.error("Rentulo manual review email dispatch deferred");
+    } catch {
+      console.error("Rentulo manual review email dispatch unavailable");
+    }
+  })();
   const officeTask = (async () => {
     // Transport errors are never allowed to change support-email delivery status.
     if (runtime.env.get("RENTULO_OFFICE_EVENTS_ENABLED") === "true") {
@@ -214,9 +227,10 @@ runtime.serve(async (request: Request) => {
     }
   })();
 
-  // Wait for both tasks so the Edge runtime cannot discard in-flight events.
+  // Wait for all tasks so the Edge runtime cannot discard in-flight events.
   // The established monitoring response remains authoritative for the Cron.
   const [monitorOutcome] = await Promise.allSettled([monitorTask, officeTask]);
+  await manualTask;
   if (monitorOutcome.status === "rejected") throw monitorOutcome.reason;
   return monitorOutcome.value;
 });
