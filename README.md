@@ -1,5 +1,10 @@
 # Rentulo
 
+## 7. 12. 2026 – Ručné overenie totožnosti: smerovanie na policy@rentulo.com
+
+- Aktuálne smerovanie upozornení: výhradne `policy@rentulo.com` (From, To, Reply-To). Technické alarmy zostávajú na `support@rentulo.com`. Staršie záznamy o doručení do support@ sú historické.
+- TEST PR #238 (`5823c797`), 1324/1324 PASS; PROD PR #239 (`b0390a0`), 1157/1157 PASS. CI a Vercel Preview úspešné. Obe monitorovacie Edge Functions nasadené. TEST e-mail doručený o 12:05 SEČ iba do policy@; PROD cron aktívny, posledný beh 12:20 SEČ `succeeded`. Doručenie novej reálnej PROD žiadosti zatiaľ nepotvrdené. Podrobnosti v HANDOVER.
+
 ## 7. 12. 2026 – Ručné overenie totožnosti: upozornenia a Office
 
 - TEST [PR #234](https://github.com/EBBI-SK/rentulo/pull/234) (`c6048ca`), 1324/1324 testov PASS; PROD [PR #235](https://github.com/EBBI-SK/rentulo/pull/235) (`6d5910e`), 1157/1157 PASS. CI a Vercel úspešné.
