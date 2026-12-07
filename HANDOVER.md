@@ -1,5 +1,13 @@
 # Rentulo – HANDOVER
 
+## 7. 12. 2026 – Ručné overenie totožnosti: automatické upozornenia (TEST/PROD)
+
+- **TEST:** PR #234, merge `c6048ca102cb29588e441b9baf6ac502e30b500d`; 1324/1324 lokálnych testov PASS, CI a Vercel úspešné. `docs/sql/20261207_didit_manual_review_notifications_TEST.sql` aplikovaný, `..._TEST_VERIFY.sql` vrátil PASS; testovacie záznamy z overovacieho SQL boli rollbacknuté. Edge Function `monitor-reservation-notifications` nasadená iba do TEST (`vspposovhdgvbeukoivh`). Skutočná testovacia žiadosť 08:48:06 UTC, e-mail sent na prvý pokus 08:50:24 UTC; doručenie do schránky potvrdené o 09:50 SEČ. TEST neodosiela udalosti do produkčnej kancelárie.
+- **PROD:** PR #235, merge `6d5910ee5da1c2907b87822a1bfa3952d429568f`; 1157/1157 lokálnych testov PASS, CI a oba Vercel Preview úspešné, Vercel PROD READY. `docs/sql/20261207_didit_manual_review_notifications_PROD.sql` aplikovaný raz v `tfvgxrdjrpicgtvovehl` (Success. No rows returned); Edge Function `monitor-reservation-notifications-prod` nasadená s existujúcim serverovým secretom a `--no-verify-jwt`. Oba aplikačné SQL sú **APPLIED / DO NOT RERUN**, aj keď pôvodné hlavičky súborov zostávajú historické. `..._PROD_VERIFY.sql` je čítací dotaz.
+- **Office:** PR #52, merge `64b7884961afa1e70e87b19baa20d382cc1a5ef4`, 346/346 PASS, Production READY. SQL `docs/sql/20261207_office_identity_manual_review.sql` aplikovaný v samostatnej Office DB. Nová udalosť `identity_manual_review_requested` využíva pôvodný podpísaný transport; automatický prípad kategórie GDPR. Žiadne doklady, selfie, zákaznícke kontakty ani osobné profilové údaje sa neprenášajú. E-mail a Office majú oddelené spracovanie; existujúce crony, platby a rezervácie bez zmeny.
+- **Reálny dôkaz PROD:** po migrácii pôvodná žiadosť z 5. 12. 12:53:25 UTC zaradená do oboch frontov. Office DB potvrdila prijatie udalosti 7. 12. o 09:20:03 UTC, automatický výsledok `created / NEW_ISSUE`, prípad P-000007, kategória `gdpr`, stav `new`. Operátor potvrdil zobrazenie v Prehľade a doručenie jediného produkčného upozornenia v schránke support@rentulo.com o 10:20 SEČ. E-mail TEST zostal označený [TEST]. Počet pokusov PROD po doručení nebol opätovne čítaný. Nevytvárali sa umelé produkčné žiadosti.
+- **Hranice:** potvrdený je prenos žiadosti a interné upozornenie, nie samotné ručné schválenie totožnosti, vybavenie prípadu ani právne posúdenie biometrie. P-000007 zostáva na bezpečné manuálne vybavenie; doklady ani selfie neposielať e-mailom. Neopakovať úspešné migrácie, nevytvárať nový cron a neprepisovať históriu žiadosti.
+
 ## 3. 12. 2026 – Financie Office: oprava kurzov ECB
 
 - Rentulo PR #231 (9693f4c) a #232 (4433ba4).

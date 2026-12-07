@@ -1,5 +1,11 @@
 # Rentulo
 
+## 7. 12. 2026 – Ručné overenie totožnosti: upozornenia a Office
+
+- TEST [PR #234](https://github.com/EBBI-SK/rentulo/pull/234) (`c6048ca`), 1324/1324 testov PASS; PROD [PR #235](https://github.com/EBBI-SK/rentulo/pull/235) (`6d5910e`), 1157/1157 PASS. CI a Vercel úspešné.
+- Office [PR #52](https://github.com/EBBI-SK/rentulo-office/pull/52) (`64b7884`), 346/346 PASS. SQL a príslušné Edge Functions nasadené; existujúce crony zachované.
+- Reálne doručenie e-mailu do `support@rentulo.com` potvrdené v TEST o 09:50 a PROD o 10:20 SEČ. Pôvodná nevybavená žiadosť z 5. 12. bola prenesená do Office ako P-000007 a zobrazená v Prehľade. Nejde o schválenie totožnosti osoby; prípad zostáva na vybavenie. Podrobnosti v HANDOVER.
+
 ## 3. 12. 2026 – Financie Office: oprava kurzov ECB
 
 - Rentulo PR #231 (9693f4c) a #232 (4433ba4).
