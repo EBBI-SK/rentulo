@@ -1,5 +1,10 @@
 # Rentulo
 
+## 7. 12. 2026 – Ručné overenie totožnosti: TEST
+
+- TEST PR #234 (`c6048ca`), 1324/1324 testov PASS, CI a Vercel úspešné. SQL aplikovaný, databázový test PASS, Edge Function `monitor-reservation-notifications` nasadená do TEST.
+- Skutočná testovacia žiadosť prijatá o 09:48 SEČ; e-mail `[TEST] Rentulo - žiadosť o ručné overenie totožnosti` doručený na `support@rentulo.com` o 09:50 SEČ. TEST neodosiela udalosti do produkčného Office. Podrobnosti v HANDOVER.
+
 **Aktuálny technický prehľad: 2. 12. 2026.** Podrobný stav, dôkazy nasadenia, bezpečnostné hranice a zostávajúce kroky sú v [HANDOVER.md](HANDOVER.md). Staršie verzie týchto súborov (august – október 2026) sú historické snímky v Git histórii, **nie aktuálne prevádzkové pokyny**.
 
 **Aktualizácia 2. 12. 2026 – Didit, znenie súhlasu a aktuálny stav:** začiatok biometrického súhlasu zjednodušený na „Souhlasím“ / „Súhlasím“ a zodpovedajúce znenia EN/DE/PL. TEST [#227](https://github.com/EBBI-SK/rentulo/pull/227), merge `e8f46e8`; PROD [#228](https://github.com/EBBI-SK/rentulo/pull/228), merge `6088373`; na oboch vetvách 37/37 cielených testov, CI na PR úspešné, Vercel nasadenia po merge READY. České znenie vizuálne potvrdené na rentulo.eu. Bez zmeny rozsahu súhlasu, SQL, Edge Functions alebo identifikačných brán. Podrobnosti v HANDOVER.
