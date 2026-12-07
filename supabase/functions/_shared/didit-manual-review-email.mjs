@@ -1,8 +1,8 @@
 // Server-only manual identity review notification. No documents, customer contacts or profile data.
 // Independent from Office HTTP delivery; uses the same durable event record and a separate email lease.
 const REQUEST_EVENT = /^didit:manual:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:requested$/;
-const SUPPORT = 'support@rentulo.com';
-const FROM = 'Rentulo Monitoring <support@rentulo.com>';
+const POLICY = 'policy@rentulo.com';
+const FROM = 'Rentulo GDPR <policy@rentulo.com>';
 const MAX_BATCH = 4;
 
 async function rpc(admin, name, args) {
@@ -20,8 +20,8 @@ export function manualReviewEmail(eventId, environment) {
   const test = environment === 'test';
   return {
     from: FROM,
-    to: [SUPPORT],
-    reply_to: SUPPORT,
+    to: [POLICY],
+    reply_to: POLICY,
     subject: test ? '[TEST] Rentulo - žiadosť o ručné overenie totožnosti' : 'Rentulo - žiadosť o ručné overenie totožnosti',
     text: test
       ? 'Testovacia žiadosť o ručné overenie totožnosti. Skontrolujte GDPR register Rentulo TEST. Nevybavujte ju v produkcii.'

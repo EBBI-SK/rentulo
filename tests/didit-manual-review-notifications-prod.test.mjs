@@ -31,8 +31,10 @@ const accepted = () => Response.json({ id: 'mock-mail' }, { status: 200 });
 test('manual review email contains no request UUID, customer data, or sensitive link', () => {
   for (const environment of ['test', 'prod']) {
     const body = manualReviewEmail(EVENT, environment);
-    assert.deepEqual(body.to, ['support@rentulo.com']);
-    assert.equal(body.from, 'Rentulo Monitoring <support@rentulo.com>');
+    assert.deepEqual(body.to, ['policy@rentulo.com']);
+    assert.equal(body.from, 'Rentulo GDPR <policy@rentulo.com>');
+    assert.equal(body.reply_to, 'policy@rentulo.com');
+    assert.ok(!JSON.stringify(body).includes('support@rentulo.com'));
     assert.equal(body.subject.startsWith('[TEST]'), environment === 'test');
     assert.ok(!JSON.stringify(body).includes(EVENT));
     assert.ok(!JSON.stringify(body).includes('12345678-'));
@@ -178,7 +180,7 @@ const ack = (result, name) => result.calls.find(x => x.name === name)?.args;
 const officeAck = result => ack(result, 'finish_rentulo_office_event_delivery');
 const emailAck = result => ack(result, 'finish_didit_manual_review_email');
 
-test('PROD monitor sends the same manual request independently to Office and support', async () => {
+test('PROD monitor sends the same manual request independently to Office and policy', async () => {
   const r = await invokeMonitor();
   assert.equal(r.status, 200);
   assert.equal(r.requests.length, 2);
@@ -200,7 +202,12 @@ test('PROD monitor sends the same manual request independently to Office and sup
     .update(opts.headers['x-rentulo-timestamp']+'\nprod\n'+opts.body).digest('hex'));
   const mail = r.requests.find(x => x.endpoint === 'https://api.resend.com/emails').opts;
   assert.equal(mail.headers['Idempotency-Key'], expectedKey('prod'));
-  assert.ok(JSON.parse(mail.body).text.includes('https://rentulo-office.vercel.app'));
+  const mailPayload = JSON.parse(mail.body);
+  assert.deepEqual(mailPayload.to, ['policy@rentulo.com']);
+  assert.equal(mailPayload.from, 'Rentulo GDPR <policy@rentulo.com>');
+  assert.equal(mailPayload.reply_to, 'policy@rentulo.com');
+  assert.ok(!mail.body.includes('support@rentulo.com'));
+  assert.ok(mailPayload.text.includes('https://rentulo-office.vercel.app'));
   assert.ok(!mail.body.includes(EVENT));
   assert.ok(!opts.body.includes('PRIVATE'));
 });
@@ -215,7 +222,7 @@ test('PROD monitor retains its project, method and secret guards', async () => {
   }
 });
 
-test('Office failure does not prevent successful support email or change existing monitor result', async () => {
+test('Office failure does not prevent successful policy email or change existing monitor result', async () => {
   const r = await invokeMonitor({ officeStatus: 503 });
   assert.equal(r.status, 200);
   assert.equal(officeAck(r).p_outcome, 'retry');
