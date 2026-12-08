@@ -35,3 +35,10 @@ APK ani IPA. Nativne projekty pridame samostatne po overeni zakladnej instalacie
   fotoaparatu/polohy, deep links a push notifikacie vyzaduju osobitne upravy a testy.
   Pouzivat iba testovacie data, ziadne realne doklady alebo platby.
 - Neprepajat s PROD a nezlucovat do webovych vetiev v tejto etape.
+
+## Druhá etapa – mobilná navigácia
+
+- Základný balík a lockfile uložené v `dc850b5`, Capacitor 8.6.3 potvrdený v operátorovom VS Code.
+- `ui/navigation.js` a `ui/navigation.css` sa kopírujú iba do `mobile/www` pri `npm --prefix mobile run build`. Päť záložiek odkazuje na existujúce stránky; horné menu, prístupové kontroly a pôvodné kontextové odkazy späť sa zachovávajú. Na prihlasovacích obrazovkách sú bezpečné verejné návraty bez slučky do chránenej stránky.
+- `npm --prefix mobile run check` kontroluje balík a simulovaný DOM všetkých 18 stránok, jazykové popisy, cieľové odkazy a aktívnu sekciu. Reálne zobrazenie, návrat v histórii, klávesnica, bezpečné okraje a prihlásenie ešte overiť na zariadeniach. Lokálny prehliadač kontrolného prostredia navigáciu blokoval.
+- Zatiaľ nepridávať Android/iOS projekt ani nezlučovať do webových vetiev. Najprv vizuálna kontrola v prehliadači na operátorovom počítači (napr. `npx` nie je potrebný, ak je k dispozícii lokálny statický server).

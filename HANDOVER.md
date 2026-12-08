@@ -1,5 +1,11 @@
 # Rentulo – HANDOVER
 
+## 8. 12. 2026 – Rentulo Mobile V1: navigácia (etapa 2)
+
+- Základ Capacitor 8.6.3 vrátane lockfile overený v operátorovom VS Code, commit `dc850b5` na `mobile-app`. Vetvy `main` a `production` nezmenené.
+- Mobilný build pridáva päť spodných záložiek v existujúcich farbách (Hledat, Rezervace, Přidat, Nabídky, Účet), zvýraznenie aktívnej sekcie a zachováva pôvodné kontextové odkazy Späť. Na štyroch prihlasovacích/registračných obrazovkách nie je spodná lišta; doplnený bezpečný odkaz späť. Pôvodné logo, šesť grafických ikon, horné menu a prístupové kontroly bez zmeny.
+- Lokálny audit balíka: 1324/1324 pôvodných testov PASS, webový a mobilný build PASS, kontrola 18 stránok a piatich jazykov vrátane simulovaného DOM PASS. Prehliadač v kontrolnom prostredí blokoval lokálnu navigáciu; vizuál, skutočné ovládanie, klávesnica a safe-area čakajú na overenie operátorom a na zariadeniach. Bez nasadenia, platby alebo zmeny serverov.
+
 ## 8. 12. 2026 – Rentulo Mobile V1 (vývojová vetva)
 
 - Samostatný priečinok `mobile/` s konfiguráciou Capacitor 8.6.3, TEST-only buildom a kontrolou balíka. Zachované pôvodné stránky, logo a ikony kategórií. Webový build, databáza, Edge Functions, Stripe a Didit sa nemenia.
