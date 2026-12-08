@@ -1,5 +1,10 @@
 # Rentulo – HANDOVER
 
+## 8. 12. 2026 – Rentulo Mobile V1 (vývojová vetva)
+
+- Samostatný priečinok `mobile/` s konfiguráciou Capacitor 8.6.3, TEST-only buildom a kontrolou balíka. Zachované pôvodné stránky, logo a ikony kategórií. Webový build, databáza, Edge Functions, Stripe a Didit sa nemenia.
+- Natívna inštalácia, lockfile, Android/iOS a funkčné mobilné skúšky sa overujú samostatne. Bez nasadenia na TEST alebo PROD a bez zlúčenia do webových vetiev. Postup v [mobile/README.md](mobile/README.md).
+
 ## 7. 12. 2026 – Ručné overenie totožnosti: smerovanie na policy@rentulo.com
 
 - **Rozsah:** spoločný modul `supabase/functions/_shared/didit-manual-review-email.mjs` smeruje interné upozornenie o ručnom overení na `policy@rentulo.com` (From: Rentulo GDPR, To, Reply-To). Existujúci technický monitoring zostáva na support@. Bez zmeny databázy, cronov, fronty, idempotencie, podpísaných Office udalostí, právnych textov alebo identity. Pôvodné doručené žiadosti sa neposielajú znovu.

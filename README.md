@@ -1,5 +1,10 @@
 # Rentulo
 
+## 8. 12. 2026 – Rentulo Mobile V1 (vývojová vetva)
+
+- Samostatný priečinok `mobile/` s konfiguráciou Capacitor 8.6.3, TEST-only buildom a kontrolou balíka. Zachované pôvodné stránky, logo a ikony kategórií. Webový build, databáza, Edge Functions, Stripe a Didit sa nemenia.
+- Natívna inštalácia, lockfile, Android/iOS a funkčné mobilné skúšky sa overujú samostatne. Bez nasadenia na TEST alebo PROD a bez zlúčenia do webových vetiev. Postup v [mobile/README.md](mobile/README.md).
+
 ## 7. 12. 2026 – Ručné overenie totožnosti: smerovanie na policy@rentulo.com
 
 - Aktuálne smerovanie upozornení: výhradne `policy@rentulo.com` (From, To, Reply-To). Technické alarmy zostávajú na `support@rentulo.com`. Staršie záznamy o doručení do support@ sú historické.
