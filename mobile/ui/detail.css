@@ -1,0 +1,85 @@
+/* App-only offer detail. Keep the existing reservation fields and state logic. */
+html[data-rentulo-mobile-page="detail.html"] body[data-navigation-page="detail"] > header { display: none !important; }
+html[data-rentulo-mobile-page="detail.html"] main { padding: 14px 0 22px; }
+html[data-rentulo-mobile-page="detail.html"] main > .container { width: min(calc(100% - 40px), 660px); max-width: none; padding: 0; margin: 0 auto; }
+.mobile-detail-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; min-width: 0; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-heading .back-link { flex: 0 0 auto; min-height: 48px; margin: 0; padding: 0 6px; font-size: 15px; }
+.mobile-detail-heading > span { min-width: 0; color: var(--rentulo-ink); font-size: 24px; font-weight: 800; line-height: 1.25; letter-spacing: -.025em; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; align-items: start; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-layout :is(.detail-main-card,.sidebar,.message-card) { border-radius: 16px !important; border-color: var(--rentulo-line, #e5e9e5) !important; box-shadow: 0 3px 12px #10201908 !important; min-width: 0; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-layout .detail-hero { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; padding: 14px 0 14px; border: 0; justify-items: stretch; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-layout .image-box.has-photo { width: calc(100% - 32px); justify-self: center; height: clamp(200px, 55vw, 300px) !important; max-height: none !important; border: 1px solid #e1e9e4; border-radius: 12px; background: #f5f8f6 !important; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-layout .image-box img { width: 100%; height: 100%; object-fit: contain; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-layout .image-box.no-photo { width: calc(100% - 32px); justify-self: center; border: 1px solid #e1e9e4; border-radius: 12px; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-layout .detail-hero-copy { display: grid; gap: 8px; min-width: 0; min-height: 0; width: 100%; justify-self: stretch; justify-content: stretch; align-items: stretch; padding: 0 16px; }
+.mobile-detail-name-price { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px 14px; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-name-price h1 { flex: 1 1 110px; min-width: 0; font-size: clamp(24px, 6vw, 32px); line-height: 1.2; margin: 0; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.mobile-detail-daily-price { flex: 0 0 auto; text-align: right; max-width: 100%; overflow-wrap: anywhere; }
+.mobile-detail-daily-price .price { margin: 0; font-size: 27px; line-height: 1.15; }
+.mobile-detail-daily-price .price-small { margin: 2px 0 0; font-size: 14px; font-weight: 650; color: var(--rentulo-muted); }
+.mobile-detail-city { display: flex; align-items: center; gap: 8px; color: var(--rentulo-ink); font-size: 15px; font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
+.mobile-detail-city > svg, .mobile-detail-layout .min-rental-notice > svg { flex: 0 0 21px; width: 21px; height: 21px; stroke: #176747; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-layout .category-line { margin: 0; color: var(--rentulo-muted); font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.mobile-detail-layout .badge { max-width: 100%; white-space: normal; font-size: 13px; line-height: 1.4; padding: 7px 10px; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-layout .min-rental-notice { display: flex; align-items: center; gap: 9px; margin: 0 16px 16px; padding: 12px; border: 1px solid #d5e8df; border-radius: 12px; background: #e9f4ee; font-size: 14px; line-height: 1.4; font-weight: 750; }
+.mobile-detail-booking { display: grid; gap: 10px; min-width: 0; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-booking .availability-panel { margin: 0; padding: 12px 14px; font-size: 13px; line-height: 1.45; font-weight: 600; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-booking :is(.message-card,.sidebar) { position: static; padding: 16px; font-size: 15px; line-height: 1.5; }
+html[data-rentulo-mobile-page="detail.html"] #detailContent .primary-button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; border-radius: 12px; padding: 11px 14px; font-size: 15px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-booking .booking-box { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 0; padding: 0; border: 0; }
+.mobile-detail-booking .booking-box > * { grid-column: 1 / -1; min-width: 0; }
+.mobile-detail-booking .booking-box > .form-group:has(#startDate), .mobile-detail-booking .booking-box > .form-group:has(#endDate) { grid-column: auto; }
+.mobile-detail-booking .booking-box h2 { margin: 0 0 4px; font-size: 19px; line-height: 1.3; }
+.mobile-detail-booking .booking-box .form-group { margin: 0; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-booking .booking-box :is(input:not([type="time"]),select) { width: 100%; min-width: 0; min-height: 48px; font-size: 16px; padding: 6px 8px; }
+.mobile-detail-booking .booking-box .pickup-time-control { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
+.mobile-detail-booking .booking-box .date-help { margin: 0; font-size: 13px; line-height: 1.45; }
+.mobile-detail-booking .booking-box .calculation { margin: 4px 0 0; }
+.mobile-detail-booking .calc-row { font-size: 14px; }
+.mobile-detail-booking .calc-total { font-size: 17px; }
+.mobile-detail-booking .platform-fee-note, .mobile-detail-booking .note { font-size: 13px; line-height: 1.5; }
+.mobile-detail-date-preview { display: grid; gap: 4px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #d6e8df; }
+.mobile-detail-date-preview > span { color: var(--rentulo-muted); font-size: 13px; }
+.mobile-detail-estimate { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin-top: 4px; }
+.mobile-detail-estimate-copy { display: grid; flex: 1 1 130px; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
+.mobile-detail-estimate-copy > span:first-child { color: var(--rentulo-muted); font-size: 13px; }
+.mobile-detail-breakdown { font-size: 14px; font-weight: 650; color: var(--rentulo-ink); }
+.mobile-detail-estimate strong { font-size: 20px; margin-left: auto; overflow-wrap: anywhere; max-width: 100%; }
+.mobile-detail-date-preview p { margin: 0; color: var(--rentulo-muted); font-size: 13px; line-height: 1.45; }
+html[data-rentulo-mobile-page="detail.html"] .mobile-detail-information .detail-content { padding: 16px; }
+.mobile-detail-information .description-section { margin: 0 0 16px; }
+.mobile-detail-information :is(.section,.description-section) h2 { font-size: 17px; }
+.mobile-detail-information :is(.description,.section p) { font-size: 15px; line-height: 1.55; font-weight: 500; overflow-wrap: anywhere; }
+.mobile-detail-information .description { white-space: pre-wrap; }
+/* GPS is intentionally private. This is information, not an error. */
+html[data-rentulo-mobile-page="detail.html"] body[data-navigation-page="detail"] .mobile-detail-information .gps-note.missing { background: #f3f6f4 !important; border-color: #dce5df !important; color: #53665c !important; font-size: 13px; font-weight: 500; line-height: 1.5; }
+@media (max-width: 359px) {
+  html[data-rentulo-mobile-page="detail.html"] main > .container { width: calc(100% - 32px); }
+  .mobile-detail-heading > span { font-size: 21px; }
+  .mobile-detail-booking .booking-box > .form-group:has(#startDate), .mobile-detail-booking .booking-box > .form-group:has(#endDate) { grid-column: 1 / -1; }
+}
+
+.mobile-detail-booking .message-card > .primary-button { margin-top: 0; }
+.mobile-detail-message-copy { display: grid; gap: 4px; margin-top: 12px; font-size: 13px; line-height: 1.45; color: var(--rentulo-muted); }
+.mobile-detail-message-copy p { margin: 0; }
+
+/* The app shows dates in the Rentulo language, not the WebView/OS locale. */
+.mobile-detail-booking input[data-mobile-calendar-source][hidden],
+.mobile-detail-booking .mobile-booking-calendar[hidden] { display: none !important; }
+.mobile-detail-booking .mobile-booking-date { display: block; width: 100%; min-height: 48px; padding: 8px; border: 1px solid #d5e3dc; border-radius: 10px; background: #f5f8f6; color: #173e33; font: inherit; font-size: 15px; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
+.mobile-booking-date[aria-expanded="true"] { border-color: #07845d; background: #e7f3ed; }
+.mobile-booking-date:disabled { opacity: .55; }
+.mobile-detail-booking .mobile-booking-calendar { grid-column: 1 / -1; min-width: 0; padding: 8px; border: 1px solid #d5e3dc; border-radius: 12px; background: #fff; }
+.mobile-calendar-top, .mobile-calendar-nav { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.mobile-calendar-top { margin-bottom: 4px; font-size: 14px; color: #173e33; }
+.mobile-calendar-close, .mobile-calendar-arrow, .mobile-calendar-day { min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #173e33; font: inherit; cursor: pointer; }
+.mobile-calendar-close { padding: 0 6px; font-size: 13px; font-weight: 700; }
+.mobile-calendar-arrow { flex: 0 0 44px; font-size: 25px; background: #eef5f1; }
+.mobile-calendar-month { text-align: center; font-size: 15px; overflow-wrap: anywhere; }
+.mobile-calendar-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; margin-top: 8px; }
+.mobile-calendar-weekday { min-width: 0; text-align: center; font-size: 11px; color: #53665c; }
+.mobile-calendar-day { min-width: 0; font-size: 15px; font-weight: 600; }
+.mobile-calendar-day.is-in-range { background: #e7f3ed; }
+.mobile-calendar-day.is-endpoint, .mobile-calendar-day[aria-pressed="true"] { background: #07845d; color: #fff; }
+.mobile-calendar-day:disabled, .mobile-calendar-arrow:disabled { background: transparent; color: #85938b; opacity: .55; cursor: default; }
+.mobile-detail-booking :is(.mobile-booking-date,.mobile-calendar-day,.mobile-calendar-arrow,.mobile-calendar-close):focus-visible { outline: 2px solid #176747; outline-offset: -2px; }

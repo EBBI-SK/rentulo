@@ -1,0 +1,83 @@
+<section class="mobile-home" aria-labelledby="mobileHomeTitle">
+  <div class="mobile-home-intro mobile-browse-only">
+    <h1 id="mobileHomeTitle" data-mobile-home-text="title">Co si dnes půjčíte?</h1>
+  </div>
+  <div class="mobile-browse-actions mobile-browse-only">
+    <a class="mobile-browse-search" href="index.html?view=search">
+      <svg class="mobile-home-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
+      <span data-mobile-home-text="searchLink">Vyhledat věc k půjčení</span>
+      <svg class="mobile-browse-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </a>
+    <a class="mobile-browse-location" href="index.html?view=search#home-search-where">
+      <svg class="mobile-home-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      <span data-mobile-home-text="chooseLocation">Vyberte lokalitu</span>
+      <svg class="mobile-browse-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </a>
+  </div>
+  <div class="mobile-search-intro mobile-search-only" hidden>
+    <a href="index.html" class="rentulo-mobile-back" data-mobile-home-text="back">← Zpět</a>
+    <h1 id="mobileHomeSearchTitle" data-mobile-home-text="searchTitle">Vyhledat věc</h1>
+    <p data-mobile-home-text="subtitle">Najděte věci k půjčení ve svém okolí.</p>
+  </div>
+  <form id="homeSearchForm" class="mobile-home-search mobile-search-only" hidden>
+    <div class="mobile-home-fields">
+      <div class="mobile-home-search-row">
+        <svg class="mobile-home-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
+        <div class="mobile-home-field-copy">
+          <label for="home-search-what" data-mobile-home-text="itemLabel">Co hledáte?</label>
+          <input id="home-search-what" type="search" placeholder="Např. vrtačka, sekačka…" data-mobile-home-placeholder="itemPlaceholder" enterkeyhint="search" autocomplete="off" />
+        </div>
+      </div>
+      <div class="mobile-home-place">
+        <svg class="mobile-home-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+        <div class="mobile-home-field-copy">
+          <label for="home-search-where" data-mobile-home-text="locationLabel">Kde?</label>
+          <input id="home-search-where" type="text" placeholder="Město nebo PSČ" data-mobile-home-placeholder="locationPlaceholder" autocomplete="off" />
+        </div>
+        <button type="button" id="homeNearbySearchButton" class="mobile-home-locate">
+          <span class="mobile-home-sr" data-i18n="home.nearbyTitle">Najít nabídky v okolí</span>
+          <svg class="mobile-home-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3 M12 19v3 M2 12h3 M19 12h3"/></svg>
+        </button>
+        <span id="homeNearbySearchStatus" class="mobile-home-location-status" role="status" aria-live="polite" hidden></span>
+      </div>
+      <div class="mobile-home-date">
+        <span id="home-when-heading" class="mobile-home-sr" data-i18n="search.whenLabel">Kdy?</span>
+        <!--DATE_PICKER-->
+      </div>
+    </div>
+    <button type="submit" class="mobile-home-submit">
+      <span data-i18n="home.searchButton">Vyhledat</span>
+      <svg class="mobile-home-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+    </button>
+  </form>
+  <section class="mobile-home-categories mobile-browse-only" aria-labelledby="mobileCategoryTitle">
+    <h2 id="mobileCategoryTitle" data-mobile-home-text="categories">Kategorie</h2>
+    <!--CATEGORIES-->
+  </section>
+  <section class="mobile-home-listings mobile-browse-only" aria-labelledby="mobileListingsTitle">
+    <div class="mobile-home-section-head">
+      <h2 id="mobileListingsTitle" data-mobile-home-text="latest">Nejnovější nabídky</h2>
+      <a href="vysledky.html" data-mobile-home-text="all">Zobrazit vše</a>
+    </div>
+    <p id="mobileHomeFeedStatus" class="mobile-home-feed-status" role="status" aria-live="polite" data-i18n="results.empty.loadingTitle">Načítám nabídky...</p>
+    <div class="home-map-previews" id="homeMapPreviews" aria-labelledby="mobileListingsTitle" hidden></div>
+  </section>
+  <a class="mobile-home-owner-card mobile-browse-only" href="nabidnout.html" aria-labelledby="mobileOwnerCardTitle mobileOwnerCardAction" aria-describedby="mobileOwnerCardDescription">
+    <span class="mobile-home-owner-icon" aria-hidden="true"><svg class="mobile-home-icon" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5-9 5-9-5Zm0 0v10l9 5 4-2m-4-8v10m9-15v5m-4 5h6m-3-3v6"/></svg></span>
+    <span class="mobile-home-owner-copy">
+      <strong id="mobileOwnerCardTitle" data-mobile-home-text="ownerTitle">Máte věci, které nevyužíváte?</strong>
+      <span id="mobileOwnerCardDescription" data-mobile-home-text="ownerDescription">Půjčujte je ostatním a vydělávejte.</span>
+      <span id="mobileOwnerCardAction" data-mobile-home-text="ownerAction">Přidat nabídku</span>
+    </span>
+    <svg class="mobile-browse-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+  </a>
+  <details id="mobileHomeMap" class="mobile-home-map mobile-browse-only">
+    <summary>
+      <svg class="mobile-home-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></svg>
+      <span data-mobile-home-text="map">Zobrazit na mapě</span>
+      <svg class="mobile-home-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </summary>
+    <!--MAP_STAGE-->
+  </details>
+  <div class="mobile-browse-only"><!--AVAILABILITY_NOTE--></div>
+</section>

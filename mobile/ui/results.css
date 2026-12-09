@@ -1,0 +1,75 @@
+/* App-only results: prioritize offers, keep all search controls reachable. */
+html[data-rentulo-mobile-page="vysledky.html"] body[data-navigation-page="vysledky"] > .header { display: none !important; }
+html[data-rentulo-mobile-page="vysledky.html"] .mobile-results { width: min(calc(100% - 40px), 660px); margin: 0 auto; padding: 14px 0 20px; min-width: 0; display: grid; gap: 14px; }
+.mobile-results [hidden] { display: none !important; }
+.mobile-results-sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.mobile-results-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
+html[data-rentulo-mobile-page="vysledky.html"] .mobile-results-heading .results-back-link { flex: 0 0 auto; margin: 0; padding: 0 6px; min-height: 48px; font-size: 15px; font-weight: 700; }
+.mobile-results-heading h1 { min-width: 0; margin: 0; font-size: 24px; font-weight: 800; line-height: 1.25; letter-spacing: -.025em; overflow-wrap: anywhere; }
+/* Scope icon sizing to controls; Leaflet also renders its map layer as SVG. */
+.mobile-results-search > svg,
+.mobile-results-clear > svg,
+.mobile-results-toolbar > details > summary svg,
+#mobileResultsMapToggle > svg { flex: 0 0 22px; width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mobile-results-search { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 5px 5px 5px 14px; background: #fff; border: 1px solid #d5e2da; border-radius: 16px; color: #176747; }
+.mobile-results-search > input { flex: 1; width: 0; min-width: 0; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--rentulo-ink); font-size: 16px; font-weight: 600; }
+.mobile-results-search > input:focus { outline: none; }
+.mobile-results-search:focus-within { outline: 2px solid #176747; outline-offset: 2px; }
+.mobile-results-clear { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border: 0; border-radius: 10px; background: #f3f8f5; color: #176747; cursor: pointer; }
+html[data-rentulo-mobile-page="vysledky.html"] .mobile-results #results-search-button { flex: 0 0 auto; width: auto; min-width: 44px; min-height: 48px; margin: 0; padding: 0 12px; border-radius: 11px; font-size: 14px; box-shadow: none; }
+.mobile-results #results-search-button::after { display: none; }
+.mobile-results .results-search-button-label { position: static; width: auto; height: auto; margin: 0; clip: auto; overflow: visible; white-space: normal; }
+.mobile-results-toolbar { position: relative; z-index: 20; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; min-width: 0; }
+.mobile-results-toolbar > details { position: static; min-width: 0; }
+.mobile-results-toolbar > details > summary { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; min-width: 0; min-height: 66px; padding: 8px 4px; background: #fff; border: 1px solid #d5e2da; border-radius: 13px; font-size: 14px; color: #176747; font-weight: 700; line-height: 1.25; text-align: center; cursor: pointer; list-style: none; overflow-wrap: anywhere; }
+.mobile-results-toolbar > details > summary::-webkit-details-marker { display: none; }
+.mobile-results-toolbar > details > summary span { white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
+.mobile-results-toolbar > details > summary svg { color: #176747; order: -1; flex: 0 0 22px; }
+.mobile-results-toolbar > details[open] > summary, .mobile-results-toolbar > details[data-active] > summary, .mobile-results-toolbar > details.has-dates > summary { border-color: #176747; background: #e9f4ee; color: #0e5037; }
+.mobile-results-toolbar small { max-width: 100%; font-size: 11px; font-weight: 500; overflow-wrap: anywhere; }
+.mobile-results-toolbar .mobile-results-popover, .mobile-results-toolbar .search-date-popover { position: absolute; z-index: 40; top: calc(100% + 8px); left: 0; right: 0; width: 100%; max-width: none; transform: none; margin: 0; padding: 16px; background: #fff; border: 1px solid #d5e2da; border-radius: 16px; box-shadow: 0 14px 30px #10201926; }
+.mobile-results-toolbar .mobile-results-popover { display: grid; gap: 12px; }
+.mobile-results-toolbar .mobile-results-popover > label { font-size: 14px; font-weight: 700; }
+.mobile-results-toolbar .mobile-results-popover > input { width: 100%; min-width: 0; min-height: 48px; border: 1px solid #d5e2da; border-radius: 10px; padding: 10px 12px; font-size: 16px; }
+html[data-rentulo-mobile-page="vysledky.html"] body[data-navigation-page="vysledky"] .mobile-results .filters-card { position: static; display: grid; grid-template-columns: 1fr; gap: 12px; padding: 0; margin: 0; border: 0; box-shadow: none; background: transparent; }
+.mobile-results .filters-card h2 { margin: 0; font-size: 18px; }
+.mobile-results .filters-card select { min-height: 48px; font-size: 16px !important; }
+.mobile-results .search-date-control input[type="date"] { min-height: 48px; font-size: 16px; }
+.mobile-results .search-date-clear { min-height: 44px; }
+.mobile-results-apply { min-height: 48px; padding: 10px 12px; border: 0; border-radius: 11px; background: #00835a; color: #fff; font-size: 15px; font-weight: 750; cursor: pointer; }
+.mobile-results .nearby-results-banner, .mobile-results .results-date-status { margin: 0; }
+.mobile-results-summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
+.mobile-results-summary:has(> [hidden] + [hidden]) { display: none; }
+.mobile-results-summary p { margin: 0; font-size: 15px; font-weight: 750; line-height: 1.35; overflow-wrap: anywhere; }
+#mobileResultsMapToggle { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 10px; border: 1px solid #d5e2da; border-radius: 11px; background: #fff; color: #176747; font-size: 14px; font-weight: 700; cursor: pointer; }
+#mobileResultsMapPanel { min-width: 0; padding: 12px; border: 1px solid #d5e2da; border-radius: 15px; background: #fff; }
+#mobileResultsMapPanel p { margin: 0 0 8px; color: #64706b; font-size: 13px; line-height: 1.4; }
+#mobileResultsMap { height: min(58vh, 500px); min-height: 250px; width: 100%; border-radius: 10px; overflow: hidden; z-index: 1; background: #e9f4ee; }
+#mobileResultsMap .leaflet-popup-content a { color: #176747; font-weight: 700; }
+html[data-rentulo-mobile-page="vysledky.html"] .mobile-results .results-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; min-width: 0; align-items: start; }
+@media (min-width: 600px) { html[data-rentulo-mobile-page="vysledky.html"] .mobile-results .results-list { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+html[data-rentulo-mobile-page="vysledky.html"] .mobile-results .mobile-result-card { display: flex; flex-direction: column; gap: 0; min-width: 0; padding: 0; background: #fff; border: 1px solid var(--rentulo-line,#e5e9e5); border-radius: 14px; overflow: hidden; color: var(--rentulo-ink); box-shadow: 0 3px 10px #10201908; text-decoration: none; }
+html[data-rentulo-mobile-page="vysledky.html"] .mobile-results .result-image { width: 100%; height: auto; aspect-ratio: 4/3; border: 0; border-radius: 0; }
+.mobile-results .mobile-result-copy { display: grid; gap: 4px; min-width: 0; padding: 10px 11px 12px; }
+.mobile-results .result-title { margin: 0; font-size: 17px; line-height: 1.35; letter-spacing: 0; overflow-wrap: anywhere; }
+.mobile-result-copy p { margin: 0; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.mobile-result-price { color: #176747; font-size: 16px; font-weight: 800; }
+.mobile-result-city { color: var(--rentulo-muted); font-size: 14px; }
+.mobile-result-category, .mobile-result-rating, .mobile-result-distance { color: var(--rentulo-muted); font-size: 12px; }
+.mobile-result-distance { color: #176747; }
+.mobile-results .empty-results { grid-column: 1 / -1; padding: 18px; border-radius: 15px; }
+.mobile-results .empty-results h2 { font-size: 19px; }
+.mobile-results :is(button,a,summary,input,select):focus-visible { outline: 2px solid #176747; outline-offset: 2px; }
+@media (max-width: 359px) {
+  html[data-rentulo-mobile-page="vysledky.html"] .mobile-results { width: calc(100% - 32px); }
+  .mobile-results-heading h1 { font-size: 21px; }
+  .mobile-results-search { gap: 4px; padding-left: 8px; }
+  .mobile-results-clear { width: 40px; flex-basis: 40px; }
+  html[data-rentulo-mobile-page="vysledky.html"] .mobile-results #results-search-button { padding: 0 8px; font-size: 12px; }
+  .mobile-results .mobile-result-copy { padding: 8px; }
+  .mobile-results-toolbar > details > summary { font-size: 12px; }
+}
+/* Shared web rules use !important; override them only inside this app page. */
+html[data-rentulo-mobile-page="vysledky.html"] .mobile-results #results-search-button::after { display: none !important; }
+html[data-rentulo-mobile-page="vysledky.html"] .mobile-results #results-search-button { box-shadow: none !important; }
+html[data-rentulo-mobile-page="vysledky.html"] body[data-navigation-page="vysledky"] .mobile-results .filters-card { grid-template-columns: minmax(0,1fr) !important; }

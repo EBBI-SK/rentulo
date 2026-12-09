@@ -1,0 +1,154 @@
+/* Rentulo Mobile 20: existing account settings, independently shown by anchor.
+   No form, validation, hidden-state, language, or security script is replaced. */
+html[data-rentulo-mobile-page="nastaveni.html"] body { margin: 0; min-height: 100vh; box-sizing: border-box; }
+html[data-rentulo-mobile-page="nastaveni.html"] body > .header { display: none !important; }
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-page {
+  width: min(calc(100% - 40px), 660px); max-width: none; min-width: 0;
+  margin: 0 auto; padding: 14px 0 24px;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-page > .back-link {
+  display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 6px; padding: 0 6px;
+  font-size: 15px; line-height: 1.4;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-page-header { margin: 0 0 18px; }
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-page-header h1 {
+  margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -.025em; overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-page-header p {
+  margin: 8px 0 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere;
+}
+/* Use the existing anchor destinations, without moving or disabling controls.
+   Only isolate a visible target: a deactivated account may hide all sections
+   except cancellation during retry. In that case the recovery card remains. */
+html[data-rentulo-mobile-page="nastaveni.html"]:not([data-rentulo-verification-view]) .settings-content:not([hidden]):has(> .settings-card:not([hidden]):is(#notificationSettingsSection,#accountCancellationSection,#languageSettingsSection):target, > .settings-card:not([hidden]) > :is(#profileForm,#passwordForm):target) > .settings-card:not(:target):not(:has(:target)) { display: none; }
+html[data-rentulo-mobile-page="nastaveni.html"]:not([data-rentulo-verification-view]) .settings-page:has(> .settings-content:not([hidden]) > .settings-card:not([hidden]):is(#notificationSettingsSection,#accountCancellationSection,#languageSettingsSection):target, > .settings-content:not([hidden]) > .settings-card:not([hidden]) > :is(#profileForm,#passwordForm):target) > .settings-page-header { display: none; }
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-content { gap: 12px; min-width: 0; }
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-content[hidden],
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-card[hidden],
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-card [hidden],
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-load-state[hidden] { display: none !important; }
+/* Version 20: keep previously approved settings card styles unchanged. */
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-card:not(#identitySettingsSection,#connectSettingsSection) {
+  min-width: 0; padding: 16px; border: 1px solid var(--rentulo-line, #e5e9e5);
+  border-radius: 16px; background: #fff; box-shadow: 0 3px 12px #10201908;
+  overflow-wrap: anywhere; scroll-margin-top: 70px;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-card:not(#identitySettingsSection,#connectSettingsSection) .settings-card-heading { margin: 0 0 18px; }
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-card:not(#identitySettingsSection,#connectSettingsSection) .settings-card-heading h2 {
+  font-size: 24px; line-height: 1.25; letter-spacing: -.02em;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-card:not(#identitySettingsSection,#connectSettingsSection) .settings-card-heading p {
+  margin: 7px 0 0; font-size: 14px; line-height: 1.55; font-weight: 500;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#profileForm,#passwordForm) { scroll-margin-top: 160px; }
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+html[data-rentulo-mobile-page="nastaveni.html"] .field-full { grid-column: auto; }
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-card:not(#identitySettingsSection,#connectSettingsSection) .field { min-width: 0; gap: 7px; }
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-card:not(#identitySettingsSection,#connectSettingsSection) .field label {
+  font-size: 14px; line-height: 1.4; font-weight: 700;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-card:not(#identitySettingsSection,#connectSettingsSection) .field :is(input:not([type="hidden"]),select) {
+  box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; min-height: 48px;
+  border: 1px solid #dfe7e2; border-radius: 12px; background: #fbfcfb;
+  padding: 11px 12px; font-size: 16px; line-height: 1.45; font-weight: 500;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-card:not(#identitySettingsSection,#connectSettingsSection) .password-input-wrap > input { padding-right: 56px !important; }
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-card:not(#identitySettingsSection,#connectSettingsSection) .password-visibility-button { width: 44px; height: 44px; right: 3px; }
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-card:not(#identitySettingsSection,#connectSettingsSection) .profile-note {
+  margin: 14px 0 0; padding: 10px 12px; border-left: 3px solid #c0dacb;
+  border-radius: 0 8px 8px 0; background: #f3f8f5; font-size: 13px; line-height: 1.55; font-weight: 500;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] :is(.settings-sms-choice,.danger-checkbox) {
+  min-height: 44px; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.5;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] :is(.settings-sms-choice,.danger-checkbox) input {
+  width: 20px; height: 20px; flex: 0 0 20px; margin: 2px 0 0;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-sms-choice input { accent-color: #176747; }
+html[data-rentulo-mobile-page="nastaveni.html"] :is(.settings-sms-choice,.danger-checkbox) span { min-width: 0; flex: 1; }
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-card:not(#identitySettingsSection,#connectSettingsSection) .actions {
+  display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 16px; min-width: 0;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] :is(.settings-card:not(#identitySettingsSection,#connectSettingsSection),.settings-load-state) :is(.primary-button,.secondary-button,.danger-button) {
+  box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; min-height: 48px;
+  border-radius: 12px; padding: 11px 14px; font-size: 14px; line-height: 1.4;
+  font-weight: 750; white-space: normal; overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-card:not(#identitySettingsSection,#connectSettingsSection) .message { overflow-wrap: anywhere; line-height: 1.5; }
+html[data-rentulo-mobile-page="nastaveni.html"] #accountCancellationSection { border-color: #ead7d4; }
+html[data-rentulo-mobile-page="nastaveni.html"] #accountCancellationSection .settings-card-heading h2 { color: #a53229; }
+html[data-rentulo-mobile-page="nastaveni.html"] #accountCancellationSection .danger-note { font-size: 13px; line-height: 1.55; }
+html[data-rentulo-mobile-page="nastaveni.html"] #accountCancellationSection .danger-confirmation { min-width: 0; padding: 12px; border-radius: 12px; }
+html[data-rentulo-mobile-page="nastaveni.html"] .settings-load-state { min-width: 0; overflow-wrap: anywhere; }
+
+/* Reuse the approved card appearance for identity and payouts. */
+/* Version 20: keep previously approved settings card styles unchanged. */
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#identitySettingsSection,#connectSettingsSection) {
+  min-width: 0; padding: 16px; border: 1px solid var(--rentulo-line, #e5e9e5);
+  border-radius: 16px; background: #fff; box-shadow: 0 3px 12px #10201908;
+  overflow-wrap: anywhere; scroll-margin-top: 70px;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#identitySettingsSection,#connectSettingsSection) .settings-card-heading { margin: 0 0 18px; }
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#identitySettingsSection,#connectSettingsSection) .settings-card-heading h2 {
+  font-size: 24px; line-height: 1.25; letter-spacing: -.02em;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#identitySettingsSection,#connectSettingsSection) .settings-card-heading p {
+  margin: 7px 0 0; font-size: 14px; line-height: 1.55; font-weight: 500;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#identitySettingsSection,#connectSettingsSection) .profile-note {
+  margin: 14px 0 0; padding: 10px 12px; border-left: 3px solid #c0dacb;
+  border-radius: 0 8px 8px 0; background: #f3f8f5; font-size: 13px; line-height: 1.55; font-weight: 500;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#identitySettingsSection,#connectSettingsSection) .actions {
+  display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 16px; min-width: 0;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#identitySettingsSection,#connectSettingsSection) :is(.primary-button,.secondary-button,.danger-button) {
+  box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; min-height: 48px;
+  border-radius: 12px; padding: 11px 14px; font-size: 14px; line-height: 1.4;
+  font-weight: 750; white-space: normal; overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#identitySettingsSection,#connectSettingsSection) .message { overflow-wrap: anywhere; line-height: 1.5; }
+
+/* Rentulo Mobile 21: only the existing visible verification/payout card.
+   The app-only presentation helper follows history.replaceState transitions. */
+html[data-rentulo-mobile-page="nastaveni.html"][data-rentulo-verification-view="identity"] .settings-content:not([hidden]):has(> #identitySettingsSection:not([hidden])) > .settings-card:not(#identitySettingsSection),
+html[data-rentulo-mobile-page="nastaveni.html"][data-rentulo-verification-view="payouts"] .settings-content:not([hidden]):has(> #connectSettingsSection:not([hidden])) > .settings-card:not(#connectSettingsSection) { display: none; }
+html[data-rentulo-mobile-page="nastaveni.html"][data-rentulo-verification-view="identity"] .settings-page:has(> .settings-content:not([hidden]) > #identitySettingsSection:not([hidden])) > .settings-page-header,
+html[data-rentulo-mobile-page="nastaveni.html"][data-rentulo-verification-view="payouts"] .settings-page:has(> .settings-content:not([hidden]) > #connectSettingsSection:not([hidden])) > .settings-page-header { display: none; }
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#identitySettingsSection,#connectSettingsSection) .connect-status-row {
+  display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px; min-height: 48px; margin: 14px 0 0; padding: 10px 12px;
+  border: 1px solid #dfe7e2; border-radius: 12px; background: #fbfcfb;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#identitySettingsSection,#connectSettingsSection) .connect-status-label { font-size: 14px; }
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#identitySettingsSection,#connectSettingsSection) .connect-status {
+  min-width: 0; max-width: 100%; align-self: center; padding: 6px 10px; white-space: normal;
+  font-size: 13px; line-height: 1.4; overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#identitySettingsSection,#connectSettingsSection) .connect-status:is([data-status="not_started"],[data-status="onboarding"]) {
+  background: #fff8e9; border-color: #e8d9b8; color: #78551b;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#identitySettingsSection,#connectSettingsSection) .connect-status[data-status="ready"] {
+  background: #e4f3e9; border-color: #cfe4da; color: #176747;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] #identitySettingsSection .identity-consent {
+  min-width: 0; min-height: 44px; margin: 14px 0 0; padding: 12px; gap: 10px;
+  border: 1px solid #dfe7e2; border-radius: 12px; background: #fbfcfb;
+  font-size: 14px; line-height: 1.6; overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] #identitySettingsSection .identity-consent input {
+  width: 20px; height: 20px; flex: 0 0 20px; margin: 2px 0 0;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] #identitySettingsSection .identity-consent span { min-width: 0; flex: 1; }
+html[data-rentulo-mobile-page="nastaveni.html"] #identitySettingsSection #identitySettingsPrivacyActions { gap: 8px; }
+html[data-rentulo-mobile-page="nastaveni.html"] #identitySettingsWithdraw { color: #a53229; background: #fff; border-color: #ead7d4; }
+html[data-rentulo-mobile-page="nastaveni.html"] #connectSettingsSection .connect-guidance {
+  min-width: 0; padding: 12px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="nastaveni.html"] #connectSettingsSection .connect-guidance strong { font-size: 15px; margin-bottom: 8px; }
+html[data-rentulo-mobile-page="nastaveni.html"] #connectSettingsSection .connect-guidance li + li { margin-top: 8px; }
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#identitySettingsSection,#connectSettingsSection) .message { min-width: 0; }
+html[data-rentulo-mobile-page="nastaveni.html"] :is(#identitySettingsSection,#connectSettingsSection) #identitySettingsReturn a {
+  display: flex; align-items: center; justify-content: center; min-height: 48px; text-align: center;
+  overflow-wrap: anywhere; font-size: 14px; line-height: 1.4;
+}

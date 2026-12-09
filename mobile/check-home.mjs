@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createContext, runInContext } from 'node:vm';
+const mobile = fileURLToPath(new URL('.', import.meta.url));
+const read = file => readFileSync(join(mobile, 'www', 'js', file), 'utf8');
+const source = read('home-page.js');
+const ui = read('mobile-home.js');
+const create = () => ({children: [], listeners: {}, dataset: {}, attributes: {}, hidden: false, textContent: '', value: '', open: false, classList: { toggle(){}, add(){}, remove(){} }, append(...items){this.children.push(...items)}, appendChild(item){this.children.push(item)}, replaceChildren(){this.children=[]}, addEventListener(event, fn){this.listeners[event]=fn}, removeAttribute(name){delete this.attributes[name]}, setAttribute(name, value){this.attributes[name]=value}});
+const ids = Object.fromEntries(['homeMapPreviews','mobileHomeFeedStatus','mobileHomeMap','homeMapStatus','homeMapEmptyStatus','home-search-what','home-search-where','homeSearchForm','home-date-from','home-date-to','home-search-when','home-when-value','home-date-error','home-date-clear'].map(id=>[id,create()]));
+const labels = ['categories','latest','all','map','title','subtitle','itemLabel','locationLabel','searchTitle','searchLink','chooseLocation','back','ownerTitle','ownerDescription','ownerAction'].map(key=>({...create(), dataset:{mobileHomeText:key}}));
+const placeholders = ['itemPlaceholder','locationPlaceholder'].map(key=>({...create(), dataset:{mobileHomePlaceholder:key}}));
+const categories = ['Domácnost','Zahrada','Stavba','Hobby','Párty','Ostatní'].map(key=>({...create(), dataset:{category:key}}));
+const events = {};
+let language='cs';
+let rpcCalls=[];
+let response = [];
+let shouldFail = false;
+const client = { rpc: async(name)=>{ rpcCalls.push(name); return shouldFail ? {data:null,error:new Error('offline')} : {data:response,error:null}; }, from:()=>({select(){return this},in:async()=>({data:[]})}) };
+const ownerCard=create();
+const browseNodes=[create(),create(),ownerCard], searchNodes=[create(),create()];
+const document={documentElement:{dataset:{}},getElementById:id=>ids[id]||null, createElement:create, querySelectorAll: selector=>selector==='[data-mobile-home-text]'?labels:selector==='[data-mobile-home-placeholder]'?placeholders:selector==='.home-point-button'?categories:selector==='.mobile-search-only'?searchNodes:selector==='.mobile-browse-only'?browseNodes:[], addEventListener(name,fn){(events[name]??=[]).push(fn)}};
+const location={href:'index.html',search:'',assign(v){this.href=v}};
+const window={getRentuloLanguage:()=>language,history:{state:null},location,setTimeout(){},rentuloTranslate:key=>key};
+const context=createContext({document,window,console:{error(){}},URLSearchParams,Intl,Date,Number,Array,Map,Set,getSupabaseClient:()=>client,requestAnimationFrame:fn=>fn()});
+runInContext(source,context);
+runInContext(ui,context);
+assert.equal(document.documentElement.dataset.mobileHomeView,'browse');
+assert.ok(searchNodes.every(n=>n.hidden)); assert.ok(browseNodes.every(n=>!n.hidden));
+assert.equal(ownerCard.hidden,false);
+const html=readFileSync(join(mobile,'www','index.html'),'utf8');
+// Responsive listing columns are app-only. Categories retain their own breakpoint.
+const homeCss=readFileSync(join(mobile,'www','css','mobile-home.css'),'utf8');
+assert.match(homeCss,/\.mobile-home \.home-map-previews \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+assert.match(homeCss,/@media \(min-width: 600px\) \{\s+[^{}]+\.mobile-home \.home-map-previews \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}\s+\}/);
+assert.match(html, /<a class="mobile-home-owner-card mobile-browse-only" href="nabidnout.html"/);
+const categoriesPosition = html.indexOf('class="mobile-home-categories');
+const listingsPosition = html.indexOf('class="mobile-home-listings');
+const ownerPosition = html.indexOf('class="mobile-home-owner-card');
+const mapPosition = html.indexOf('id="mobileHomeMap"');
+assert.ok(categoriesPosition >= 0 && categoriesPosition < listingsPosition && listingsPosition < ownerPosition && ownerPosition < mapPosition, 'Categories and listings must precede the owner invitation, followed by the map');
+assert.equal((html.match(/class="mobile-home-owner-card/g)||[]).length,1);
+assert.match(html,/id="mobileOwnerCardAction" data-mobile-home-text="ownerAction">Přidat nabídku/);
+assert.ok(readFileSync(join(mobile,'www','nabidnout.html'),'utf8').includes('data-rentulo-mobile-page="nabidnout.html"'));
+// Use the original map RPC's existing fields. Fixtures exist only in the test.
+const make=(id,name,date,city,price)=>({id, name, created_at:date,city,price_per_day:price,map_latitude:50,map_longitude:14,photo_url:'https://example.invalid/photo.webp'});
+response=[make('a','Older','2026-01-01','Brno',150),make('b','<img onerror=alert(1)>','2026-01-02','Praha',250)];
+await runInContext('loadHomeMapOffers()',context);
+assert.deepEqual(rpcCalls,['get_public_map_offers']);
+assert.equal(runInContext('homeMap',context),null,'Map must not initialize on launch');
+assert.equal(ids.homeMapPreviews.hidden,false);
+assert.equal(ids.mobileHomeFeedStatus.hidden,true);
+assert.deepEqual(ids.homeMapPreviews.children.map(c=>c.href),['detail.html?id=b','detail.html?id=a']);
+assert.equal(ids.homeMapPreviews.children[0].children[1].children[0].textContent,'<img onerror=alert(1)>');
+for (const [lang, heading] of Object.entries({cs:'Nejnovější nabídky',sk:'Najnovšie ponuky',en:'Latest listings',de:'Neueste Angebote',pl:'Najnowsze oferty'})) {
+ language=lang;events.rentuloLanguageChanged.at(-1)();assert.equal(labels[1].textContent,heading);
+ for (const label of labels) assert.ok(label.textContent?.length > 0, lang + ' ' + label.dataset.mobileHomeText);
+ for (const placeholder of placeholders) assert.ok(placeholder.placeholder?.length > 0, lang + ' ' + placeholder.dataset.mobileHomePlaceholder);
+}
+response=[];await runInContext('loadHomeMapOffers()',context);
+assert.equal(ids.homeMapPreviews.hidden,true);assert.equal(ids.mobileHomeFeedStatus.hidden,false);assert.equal(ids.homeMapPreviews.children.length,0);
+shouldFail=true;await runInContext('loadHomeMapOffers()',context);
+assert.equal(ids.mobileHomeFeedStatus.hidden,false);assert.equal(ids.homeMapPreviews.children.length,0);
+ids.mobileHomeMap.open=true;ids.mobileHomeMap.listeners.toggle();assert.equal(ids.homeMapStatus.hidden,false);
+// Categories are independent of hidden form state. Search still preserves dates and place.
+ids['home-search-what'].value='vrtačka';ids['home-search-where'].value='Praha';
+const tomorrow=new Date(Date.now()+86400000*2).toISOString().slice(0,10), end=new Date(Date.now()+86400000*4).toISOString().slice(0,10);
+ids['home-date-from'].value=tomorrow;ids['home-date-to'].value=end;
+runInContext('setupCategorySearch();setupHomeSearch();',context);
+categories[2].listeners.click();
+const cat=new URLSearchParams(location.href.split('?')[1]);
+assert.deepEqual([...cat.entries()],[['kategorie','Stavba']]);
+location.search='?view=search';
+runInContext(ui,context);
+assert.equal(document.documentElement.dataset.mobileHomeView,'search');
+assert.ok(searchNodes.every(n=>!n.hidden)); assert.ok(browseNodes.every(n=>n.hidden));
+assert.equal(ownerCard.hidden,true);
+ids.homeSearchForm.listeners.submit({preventDefault(){}});
+const search=new URLSearchParams(location.href.split('?')[1]);assert.equal(search.get('kde'),'Praha');assert.equal(search.get('od'),tomorrow);
+// Static routes are generated only for the app. Preserve date and identity return data.
+const results=read('results-page.js');
+const detailRoute=results.match(/function getResultOfferDetailLink\(offerId\) \{[\s\S]*?\n    \}/)[0];
+for (const enabled of [false,true]) {
+ const c=createContext({URLSearchParams,encodeURIComponent,getResultsDateRange:()=>({enabled,from:tomorrow,to:end})});
+ runInContext(detailRoute,c);
+ const href=runInContext('getResultOfferDetailLink("test-id")',c);
+ assert.equal(href,'detail.html?id=test-id'+(enabled?'&od='+tomorrow+'&do='+end:''));
+}
+assert.match(read('detail-page.js'),/if \(document.documentElement.hasAttribute\("data-rentulo-mobile-page"\)\) return;/);
+assert.match(read('identity-required.js'),/return "detail.html\?" \+ new URLSearchParams\(\{ id, od: context.from, do: context.to, cas: context.time \}\)/);
+console.log('PASS: simulated app home feed (ready, empty, error, five languages), owner CTA (five languages, placement, local target, browse only), search/category dates and local detail routes; no actual native device or network test');

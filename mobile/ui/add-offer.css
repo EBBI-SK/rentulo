@@ -1,0 +1,112 @@
+/* Rentulo Mobile 17: styling only, preserving the original form and all checks. */
+html[data-rentulo-mobile-page="nabidnout.html"] body > .header { display: none !important; }
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-page {
+  width: min(calc(100% - 40px), 660px);
+  max-width: none; min-width: 0; margin: 0 auto; padding: 14px 0 24px;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-page > .back-link {
+  display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 6px; padding: 0 6px;
+  font-size: 15px; line-height: 1.4;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-page-header { margin: 0 0 18px; padding: 0; }
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-page-header h1 {
+  margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -.025em; overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-page-header p {
+  margin: 8px 0 0; font-size: 15px; line-height: 1.5; color: var(--rentulo-muted, #64706b);
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-layout,
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-card,
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-card-body { min-width: 0; }
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-card {
+  border: 0; border-radius: 0; box-shadow: none; overflow: visible; background: transparent;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-card-body {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-top-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: stretch;
+  padding: 0; border: 0; min-width: 0;
+}
+/* Visually separate the existing sections without reordering form controls. */
+html[data-rentulo-mobile-page="nabidnout.html"] :is(.photo-upload-box,.offer-basics-grid,.offer-card-body > .form-group,.pickup-options) {
+  min-width: 0; padding: 16px; border: 1px solid var(--rentulo-line, #e5e9e5);
+  border-radius: 16px; background: #fff; box-shadow: 0 3px 12px #10201908;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-top-grid .photo-upload-box { padding: 16px; border-bottom: 1px solid var(--rentulo-line, #e5e9e5); }
+html[data-rentulo-mobile-page="nabidnout.html"] .photo-upload-title,
+html[data-rentulo-mobile-page="nabidnout.html"] .pickup-options-header strong {
+  font-size: 17px; font-weight: 750; line-height: 1.4; overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .photo-upload-optional {
+  display: inline; margin-left: 4px; font-size: 12px; line-height: 1.5; font-weight: 500;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-top-grid .photo-upload-layout {
+  grid-template-columns: minmax(0, 112px) minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 0 0;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-top-grid .photo-preview {
+  width: 100%; height: auto; aspect-ratio: 1; min-width: 0; padding: 6px;
+  border: 1px dashed #c5d8ce; border-radius: 12px; background: #f1f7f3;
+  font-size: 13px; font-weight: 600; overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .photo-preview:has(img) { border-style: solid; background: #f5f8f6; }
+html[data-rentulo-mobile-page="nabidnout.html"] .photo-preview img { width: 100%; height: 100%; object-fit: contain; border-radius: 7px; }
+html[data-rentulo-mobile-page="nabidnout.html"] .photo-upload-actions { min-width: 0; gap: 8px; align-items: start; }
+html[data-rentulo-mobile-page="nabidnout.html"] :is(.photo-file-button,.photo-remove-button) {
+  box-sizing: border-box; width: 100%; max-width: 100%; min-height: 48px; padding: 10px 12px;
+  border-radius: 11px; font-size: 14px; line-height: 1.35; text-align: center; white-space: normal; overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .photo-file-button { color: #176747; border-color: #b9d4c5; background: #f2f8f4; }
+html[data-rentulo-mobile-page="nabidnout.html"] .photo-upload-status { font-size: 12px; line-height: 1.5; font-weight: 500; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="nabidnout.html"] .form-grid,
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-top-grid .offer-basics-grid {
+  grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-top-grid .price-group { grid-column: auto; max-width: none; }
+html[data-rentulo-mobile-page="nabidnout.html"] .form-group { min-width: 0; gap: 7px; }
+html[data-rentulo-mobile-page="nabidnout.html"] .form-group label:not(.pickup-checkbox) {
+  font-size: 14px; line-height: 1.4; font-weight: 700; overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .form-group :is(input:not([type="checkbox"]), select, textarea) {
+  width: 100%; min-width: 0; max-width: 100%; min-height: 48px; padding: 11px 12px;
+  border-radius: 12px; background: #fbfcfb; font-size: 16px; font-weight: 500; line-height: 1.45;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .form-group textarea { min-height: 116px; resize: vertical; }
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-commission-note {
+  margin: 0; padding: 8px 10px; border-left: 3px solid #c0dacb; border-radius: 0 8px 8px 0;
+  background: #f3f8f5; font-size: 12px; line-height: 1.5; font-weight: 500; overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] #toolMinRentalDaysHint { padding: 0; border: 0; border-radius: 0; background: transparent; }
+html[data-rentulo-mobile-page="nabidnout.html"] .field-error-message { overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="nabidnout.html"] .pickup-options-body { gap: 12px; padding-top: 12px; }
+html[data-rentulo-mobile-page="nabidnout.html"] .profile-pickup-summary {
+  padding: 12px; border: 1px solid #dce8e1; border-radius: 12px; background: #f3f8f5;
+  font-size: 14px; overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .pickup-country-label { margin-top: 6px; font-size: 14px; }
+html[data-rentulo-mobile-page="nabidnout.html"] .pickup-profile-notice { font-size: 14px; font-weight: 500; }
+html[data-rentulo-mobile-page="nabidnout.html"] .pickup-checkbox {
+  min-height: 44px; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.5; font-weight: 600; overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .pickup-checkbox input,
+html[data-rentulo-mobile-page="nabidnout.html"] #offerTransportConfirmation {
+  width: 20px; height: 20px; min-height: 20px; margin: 2px 0 0; flex: 0 0 20px; padding: 0;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .pickup-checkbox span { flex: 1; min-width: 0; }
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-card-body > .form-group:has(#offerTransportConfirmation) { margin-top: 0 !important; }
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-action-note { padding: 0 4px; font-size: 13px; font-weight: 500; line-height: 1.55; }
+html[data-rentulo-mobile-page="nabidnout.html"] .form-actions { display: flex; flex-direction: column-reverse; gap: 10px; padding-top: 2px; min-width: 0; }
+html[data-rentulo-mobile-page="nabidnout.html"] :is(.btn-primary,.btn-secondary,.rentulo-identity-notice button) {
+  box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; min-height: 48px;
+  padding: 12px 16px; border-radius: 12px; font-size: 15px; line-height: 1.35; white-space: normal;
+  text-align: center; overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="nabidnout.html"] .btn-primary { box-shadow: none !important; }
+html[data-rentulo-mobile-page="nabidnout.html"] :is(.form-message,.rentulo-identity-notice) { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+/* No new visibility rules for existing conditional sections. Honor all hidden controls. */
+html[data-rentulo-mobile-page="nabidnout.html"] .offer-card-body [hidden] { display: none !important; }
+@media (max-width: 359px) {
+  html[data-rentulo-mobile-page="nabidnout.html"] .offer-page { width: calc(100% - 28px); }
+  html[data-rentulo-mobile-page="nabidnout.html"] :is(.offer-top-grid .photo-upload-box,.offer-basics-grid,.offer-card-body > .form-group,.pickup-options) { padding: 12px; }
+  html[data-rentulo-mobile-page="nabidnout.html"] .offer-top-grid .photo-upload-layout { grid-template-columns: minmax(0, 84px) minmax(0, 1fr); gap: 10px; }
+}

@@ -1,0 +1,81 @@
+/* Rentulo Mobile 18: owner listings, reservation management and existing dialogs. */
+html[data-rentulo-mobile-page="moje-nabidky.html"] body[data-navigation-page="moje-nabidky"] { background: var(--rentulo-page, #f5f8f6) !important; color: var(--rentulo-ink, #102019); }
+html[data-rentulo-mobile-page="moje-nabidky.html"] body > .header { display: none !important; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .account-page { width: min(calc(100% - 40px), 660px); max-width: none; min-width: 0; margin: 0 auto; padding: 14px 0 24px !important; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .account-page > .back-link { display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 6px; padding: 0 6px; font-size: 15px; line-height: 1.4; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .account-page-header { display: grid; gap: 8px; padding: 0 !important; margin: 0 0 18px !important; min-width: 0; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .account-page-header h1 { margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -.025em; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .account-page-header p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--rentulo-muted, #64706b); }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .account-page-header :is(.top-action-button,#mobileOwnerPinButton) { position: static !important; transform: none !important; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin: 4px 0 0 !important; padding: 10px 14px; border-radius: 12px; font-size: 15px; line-height: 1.35; text-align: center; white-space: normal; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] #mobileOwnerPinButton[hidden] { display: none !important; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] :is(#offersList,.owner-reservations-section,.owner-reservation-group,.owner-offers-list,.offers-card-list,.owner-reservations-list,.owner-debts-section) { min-width: 0; gap: 12px !important; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] :is(.owner-section-header,.owner-debts-header) { align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] :is(.owner-section-header,.owner-debts-header) h2 { font-size: 19px; line-height: 1.35; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservations-heading { max-width: 100%; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-group-title { font-size: 14px; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservations-toolbar { grid-template-columns: minmax(0,1fr); }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-search { min-height: 48px; font-size: 16px; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] :is(.account-empty-state,.owner-reservations-empty) { min-width: 0; padding: 16px; border-radius: 16px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; box-shadow: 0 3px 12px #10201908 !important; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .account-empty-state h2 { font-size: 20px; line-height: 1.35; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .account-empty-state p { margin: 0; font-size: 15px; line-height: 1.5; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .account-empty-state a { margin-top: 12px; display: inline-flex; align-items: center; min-height: 48px; white-space: normal; }
+/* Keep action-first grouping and the existing disclosure, but render each offer as a card. */
+html[data-rentulo-mobile-page="moje-nabidky.html"] .simple-offer-row { display: grid !important; grid-template-columns: minmax(0,1fr) minmax(0,1fr) !important; align-items: start !important; gap: 12px !important; min-width: 0; min-height: 0 !important; padding: 16px !important; margin: 0 !important; border: 1px solid var(--rentulo-line, #e5e9e5) !important; border-radius: 16px !important; background: #fff !important; box-shadow: 0 3px 12px #10201908 !important; overflow: visible; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .simple-offer-row > * { min-width: 0; max-width: 100%; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .simple-offer-main { grid-column: 1 / -1 !important; display: flex; align-items: flex-start !important; gap: 12px !important; padding-bottom: 12px; border-bottom: 1px solid #e5e9e5; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .simple-offer-main :is(.tool-image,.owner-offer-photo-link) { width: 64px !important; height: 64px !important; flex: 0 0 64px !important; border-radius: 12px !important; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .simple-offer-main img { object-fit: contain; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .simple-offer-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .simple-offer-name { font-size: 17px !important; line-height: 1.3 !important; white-space: normal !important; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .simple-offer-meta { font-size: 13px !important; line-height: 1.45; white-space: normal !important; overflow: visible; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .simple-offer-row > .simple-offer-value:nth-child(2) { grid-column: 1; font-size: 18px !important; line-height: 1.35 !important; color: #176747 !important; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .simple-offer-row > .simple-offer-status { grid-column: 2; justify-self: end; min-height: 30px; padding: 6px 11px !important; max-width: 100%; white-space: normal; text-align: center; font-size: 13px !important; line-height: 1.35 !important; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-offer-request-summary { display: none !important; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .simple-offer-actions { grid-column: 1 / -1 !important; display: flex !important; flex-wrap: wrap !important; flex-direction: row !important; align-items: stretch !important; justify-content: stretch !important; gap: 8px !important; width: 100%; min-width: 0; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .simple-offer-actions > :is(a,button,.owner-offer-manage) { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] :is(.simple-offer-actions a,.simple-offer-actions button,.owner-offer-manage-summary,.small-button,.history-toggle-button,.offers-modal-button,.owner-debt-pay) { min-height: 48px !important; padding: 10px 12px !important; border-radius: 11px !important; font-size: 14px !important; line-height: 1.35 !important; text-align: center; white-space: normal !important; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-offer-manage-summary { display: flex; width: 100%; justify-content: space-between; }
+/* The native details disclosure remains collapsed unless the user opens it. Inline expansion prevents clipping by the fixed tabs. */
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-offer-manage-panel { position: static; width: 100%; margin-top: 8px; box-shadow: none; padding: 6px; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-offer-manage-panel :is(a,button) { justify-content: flex-start !important; text-align: left !important; }
+/* Existing owner reservations, including only actions allowed by the original renderer. */
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-card { border-radius: 16px; min-width: 0; box-shadow: 0 3px 12px #10201908; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-card > .request-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr) !important; align-items: start !important; gap: 12px !important; padding: 16px !important; min-height: 0 !important; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-card > .request-row > * { min-width: 0; max-width: 100%; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-party { grid-column: 1 / -1; grid-template-columns: minmax(0,1fr); gap: 4px 12px; padding-bottom: 12px; border-bottom: 1px solid #e5e9e5; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-party:has(.owner-reservation-thumb) { grid-template-columns: 64px minmax(0,1fr); }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-party > :is(.owner-reservation-offer,.request-name,.owner-reservation-reference) { grid-column: -2 / -1; white-space: normal !important; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-thumb { width: 64px; height: 64px; grid-column: 1; grid-row: 1 / span 3; object-fit: contain; border-radius: 12px; background: #f3f8f5; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-offer { font-size: 17px; line-height: 1.3; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-card .request-name { font-size: 14px !important; line-height: 1.4; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-card .owner-reservation-reference { font-size: 12px !important; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-term { grid-column: 1; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-card .request-date { font-size: 14px !important; line-height: 1.45; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-price { grid-column: 2; align-items: flex-end !important; text-align: right; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-card .owner-reservation-price strong { font-size: 18px; color: #176747; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-payout-label { font-size: 12px; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-status-field { grid-column: 1 / -1; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-card .request-status { padding: 6px 11px; min-height: 30px; font-size: 13px; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-actions { grid-column: 1 / -1; flex-direction: row !important; justify-content: stretch !important; align-items: stretch !important; gap: 8px !important; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-actions > :is(button,a) { flex: 1 1 138px; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-card > .owner-reservation-contacts { padding: 12px 16px !important; font-size: 14px; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-card .request-detail { padding: 0 16px 16px !important; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .request-detail:not(.open) { display: none !important; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] :is(.request-detail-inner,.request-note,.request-contact-box,.owner-payment-summary,.owner-debt-row) { min-width: 0; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-payment-summary { display: grid; gap: 8px; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-payment-item { display: flex; flex-wrap: wrap; justify-content: space-between; font-size: 14px; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-fee-minimum-note { white-space: normal; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] :is(.request-note,.request-contact-box) { line-height: 1.5; font-size: 14px; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-debt-row { grid-template-columns: minmax(0,1fr); gap: 12px; border-radius: 16px; padding: 16px; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-debt-pay { width: 100%; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] :is(.offers-confirm-modal,.home-pin-overlay) { overflow-y: auto; padding: max(16px, env(safe-area-inset-top,0px)) 16px max(16px, env(safe-area-inset-bottom,0px)); }
+html[data-rentulo-mobile-page="moje-nabidky.html"] :is(.offers-confirm-dialog,.home-pin-dialog) { max-height: calc(100dvh - max(16px, env(safe-area-inset-top,0px)) - max(16px, env(safe-area-inset-bottom,0px))); overflow-y: auto; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] :is(.offers-confirm-actions,.home-pin-actions) { flex-direction: row; flex-wrap: wrap; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] :is(.offers-confirm-actions,.home-pin-actions) button { flex: 1 1 120px; min-height: 48px; white-space: normal; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] :is(button,a,summary,input):focus-visible { outline: 2px solid #176747 !important; outline-offset: 2px !important; }
+html[data-rentulo-mobile-page="moje-nabidky.html"] :is(.account-page,.home-pin-overlay) [hidden], html[data-rentulo-mobile-page="moje-nabidky.html"] .home-pin-overlay[hidden] { display: none !important; }
+@media (max-width: 359px) {
+  html[data-rentulo-mobile-page="moje-nabidky.html"] .account-page { width: calc(100% - 28px); }
+  html[data-rentulo-mobile-page="moje-nabidky.html"] .simple-offer-row, html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-card > .request-row { padding: 12px !important; }
+}
+html[data-rentulo-mobile-page="moje-nabidky.html"] .owner-reservation-party .owner-extension-summary { grid-column: 1 / -1; overflow-wrap: anywhere; }

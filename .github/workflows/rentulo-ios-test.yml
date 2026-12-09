@@ -1,0 +1,59 @@
+name: Rentulo iOS TEST build
+
+on:
+  push:
+    branches:
+      - mobile-app
+    paths:
+      - .github/workflows/rentulo-ios-test.yml
+
+permissions:
+  contents: read
+
+jobs:
+  ios-test-build:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - name: Checkout TEST branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check Xcode and TEST configuration
+        run: |
+          xcodebuild -version
+          node -e "const c = require('./mobile/capacitor.config.json'); if (c.appId !== 'com.rentulo.app.test' || c.appName !== 'Rentulo TEST' || c.webDir !== 'www') throw new Error('Unexpected TEST configuration');"
+      - name: Build and check mobile web assets
+        run: |
+          npm ci --prefix mobile
+          npm --prefix mobile run build
+          npm --prefix mobile run check
+      - name: Prepare native iOS project
+        working-directory: mobile
+        run: |
+          if [ ! -d ios ]; then
+            npx --no-install cap add ios --packagemanager SPM
+          fi
+          npx --no-install cap sync ios
+      - name: Compile unsigned iOS TEST app
+        working-directory: mobile
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/rentulo-ios-build" \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Package native project
+        run: ditto -c -k --keepParent mobile/ios "$RUNNER_TEMP/rentulo-ios-project.zip"
+      - name: Save native iOS project
+        uses: actions/upload-artifact@v4
+        with:
+          name: rentulo-ios-test-project
+          path: ${{ runner.temp }}/rentulo-ios-project.zip
+          if-no-files-found: error
+          retention-days: 7

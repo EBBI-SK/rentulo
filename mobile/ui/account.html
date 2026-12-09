@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rentulo</title>
+  <link rel="icon" type="image/png" href="assets/rentulo-logo-mark.png" />
+  <link id="rentuloSharedTheme" rel="stylesheet" href="css/rentulo-theme.css" />
+</head>
+<body data-navigation-page="mobile-account">
+  <main class="mobile-account-page">
+    <a href="index.html" class="rentulo-mobile-back" data-rentulo-back="true" data-i18n="history.back">← Zpět</a>
+    <h1 id="mobileAccountTitle">Můj účet</h1>
+    <div id="mainNav" class="mobile-account-content" aria-live="polite"></div>
+    <p class="mobile-account-credit">© 2026 Rentulo · <a href="https://ebbi.sk" target="_blank" rel="noopener noreferrer">EBBI s. r. o.</a></p>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/navigation.js"></script>
+</body>
+</html>

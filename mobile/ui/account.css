@@ -1,0 +1,276 @@
+/* Rentulo Mobile 19: dedicated account hub; no changes to navigation or auth logic. */
+html[data-rentulo-mobile-page="ucet-mobile.html"] body[data-navigation-page="mobile-account"] {
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--rentulo-page, #f5f8f6) !important;
+  color: var(--rentulo-ink, #102019);
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] .mobile-account-page {
+  box-sizing: border-box;
+  width: min(calc(100% - 40px), 660px);
+  min-width: 0;
+  padding: 14px 0 24px;
+  margin: 0 auto;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] .mobile-account-page > a.rentulo-mobile-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 0 6px;
+  padding: 0 6px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--rentulo-green, #176747) !important;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] .mobile-account-page h1 {
+  margin: 0 0 18px;
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav.mobile-account-content {
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-group {
+  min-width: 0;
+  gap: 10px;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-group h2 {
+  font-size: 19px;
+  line-height: 1.35;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-card {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0 16px;
+  border: 1px solid var(--rentulo-line, #e5e9e5);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 3px 12px #10201908;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-row {
+  min-height: 56px;
+  padding: 12px 0;
+  margin: 0;
+  border-radius: 0;
+  gap: 12px;
+  font-size: 16px !important;
+  font-weight: 650;
+  line-height: 1.4;
+  white-space: normal;
+  text-decoration: none;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-row > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-chevron {
+  flex: 0 0 auto;
+  color: #176747;
+  font-size: 23px;
+  line-height: 1;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-row:active {
+  background: #edf5f1;
+}
+/* Destructive destination remains a normal link; no change to account cancellation. */
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-row[href="nastaveni.html#accountCancellationSection"],
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-row[href="nastaveni.html#accountCancellationSection"] .mobile-account-chevron {
+  color: #982c3c;
+}
+/* Existing authenticated profile information, including real rating supplied by navigation.js. */
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-mobile-profile-summary {
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid #dce8e1;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 3px 12px #10201908;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-profile-summary {
+  margin: 0;
+  gap: 14px;
+  align-items: center;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-profile-summary-avatar {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  border: 1px solid #cee2d7;
+  border-radius: 50%;
+  background: #e9f4ee;
+  color: #176747;
+  font-size: 22px;
+  font-weight: 800;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-profile-summary-copy {
+  flex: 1 1 0;
+  gap: 4px;
+  min-width: 0;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-profile-summary-copy :is(strong,span,small) {
+  margin: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-profile-summary-copy strong { font-size: 19px; font-weight: 800; }
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-profile-summary-copy span { font-size: 14px; color: var(--rentulo-muted, #64706b); }
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-profile-summary-copy small { font-size: 13px; color: #176747; }
+/* Guest retains exactly the two original authentication destinations. */
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-guest {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-card:has(> a[href="prihlaseni.html"]) {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-row:is([href="prihlaseni.html"],[href="registrace.html"]) {
+  box-sizing: border-box;
+  justify-content: center;
+  text-align: center;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid #d5e4dc;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 15px !important;
+  font-weight: 700;
+  color: #176747;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-row[href="prihlaseni.html"] {
+  background: #07845d;
+  color: #fff;
+  border-color: #07845d;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-row:is([href="prihlaseni.html"],[href="registrace.html"]) .mobile-account-chevron { display: none; }
+/* Preserve existing language dropdown and its hidden/expanded state. */
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-language-control {
+  box-sizing: border-box;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: 100% !important;
+  align-items: center !important;
+  align-self: stretch !important;
+  padding: 8px 0;
+  min-width: 0;
+  gap: 8px;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-language-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-language-button {
+  width: auto;
+  min-width: 74px;
+  min-height: 48px;
+  height: auto;
+  padding: 8px 10px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-language-menu:not([hidden]) {
+  box-sizing: border-box;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  width: 100% !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  padding: 12px 0 4px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-top: 1px solid #e5e9e5 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-language-menu[hidden] { display: none !important; }
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-language-menu button {
+  box-sizing: border-box;
+  height: auto;
+  min-height: 48px;
+  min-width: 0;
+  justify-content: center !important;
+  padding: 8px !important;
+  border: 1px solid #e5e9e5;
+  border-radius: 10px;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-language-menu button[aria-current="true"],
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-language-menu button:hover { background: #edf5f1; }
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-logout {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid #e2cdd0;
+  border-radius: 12px;
+  color: #982c3c;
+  background: #fff;
+  padding: 12px 16px;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] .mobile-account-credit { margin: 24px 0 0; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+html[data-rentulo-mobile-page="ucet-mobile.html"] .mobile-account-page :is(a,button):focus-visible { outline: 2px solid #176747 !important; outline-offset: 2px !important; }
+@media (max-width: 359px) {
+  html[data-rentulo-mobile-page="ucet-mobile.html"] .mobile-account-page { width: calc(100% - 28px); }
+  html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav :is(.mobile-account-card,.nav-mobile-profile-summary) { padding-left: 12px; padding-right: 12px; }
+  html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .nav-profile-summary { gap: 10px; }
+}
+
+/* Secondary help links, matching the compact home footer. Scope to the
+   existing help group, never the settings, language or guest sign-in card. */
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-group:has(> .mobile-account-card > a[href="jak-to-funguje.html"]) {
+  gap: 4px;
+  padding-top: 2px;
+  border-top: 1px solid var(--rentulo-line);
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-group:has(> .mobile-account-card > a[href="jak-to-funguje.html"]) > h2 {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--rentulo-muted);
+  padding: 6px 0 0;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-group:has(> .mobile-account-card > a[href="jak-to-funguje.html"]) > .mobile-account-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-group:has(> .mobile-account-card > a[href="jak-to-funguje.html"]) .mobile-account-row {
+  min-height: 44px;
+  padding: 6px 0;
+  gap: 10px;
+  color: var(--rentulo-muted);
+  font-size: 13px !important;
+  font-weight: 500;
+  line-height: 1.4;
+  border-top: 0;
+  border-bottom: 1px solid var(--rentulo-line);
+}
+html[data-rentulo-mobile-page="ucet-mobile.html"] #mainNav .mobile-account-group:has(> .mobile-account-card > a[href="jak-to-funguje.html"]) .mobile-account-chevron {
+  color: var(--rentulo-muted);
+  font-size: 18px;
+  margin-right: 4px;
+}

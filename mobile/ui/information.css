@@ -1,0 +1,101 @@
+/* Mobile 24: information and legal pages. Presentation only; no text, links,
+   legal versions or language dictionaries are changed. */
+html:is([data-rentulo-mobile-page="jak-to-funguje.html"],[data-rentulo-mobile-page="kontakt.html"],[data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) {
+  scroll-padding-top: 16px;
+  background: var(--rentulo-page, #f5f8f6);
+}
+html:is([data-rentulo-mobile-page="jak-to-funguje.html"],[data-rentulo-mobile-page="kontakt.html"],[data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) body {
+  margin: 0; background: var(--rentulo-page, #f5f8f6) !important;
+  color: var(--rentulo-ink, #102019);
+}
+html:is([data-rentulo-mobile-page="jak-to-funguje.html"],[data-rentulo-mobile-page="kontakt.html"],[data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) body > .header { display: none !important; }
+html:is([data-rentulo-mobile-page="jak-to-funguje.html"],[data-rentulo-mobile-page="kontakt.html"],[data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) main {
+  box-sizing: border-box; width: min(calc(100% - 40px), 660px); max-width: none;
+  min-width: 0; margin: 0 auto; padding: 14px 0 24px !important;
+  overflow-wrap: anywhere;
+}
+html:is([data-rentulo-mobile-page="jak-to-funguje.html"],[data-rentulo-mobile-page="kontakt.html"],[data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) main > :is(.back-link,.manual-back) {
+  display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 6px; padding: 0 6px;
+  font-size: 15px; line-height: 1.4; color: #176747 !important;
+}
+html:is([data-rentulo-mobile-page="jak-to-funguje.html"],[data-rentulo-mobile-page="kontakt.html"],[data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) main h1 {
+  margin: 0; font-size: 28px !important; font-weight: 750; line-height: 1.2;
+  letter-spacing: -.025em; color: var(--rentulo-ink,#102019); overflow-wrap: anywhere;
+}
+html:is([data-rentulo-mobile-page="jak-to-funguje.html"],[data-rentulo-mobile-page="kontakt.html"],[data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) main :is(h2,h3) {
+  font-size: 19px; line-height: 1.35; letter-spacing: -.015em;
+  color: var(--rentulo-ink,#102019); overflow-wrap: anywhere;
+}
+html:is([data-rentulo-mobile-page="jak-to-funguje.html"],[data-rentulo-mobile-page="kontakt.html"],[data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) main :is(.manual-choice-card,.contact-card,.contact-help-card,.contact-links-card,.terms-content-card,.privacy-content-card) {
+  box-sizing: border-box; min-width: 0; padding: 16px; border: 1px solid var(--rentulo-line,#e5e9e5);
+  border-radius: 16px; background: #fff; box-shadow: 0 3px 12px #10201908;
+}
+html:is([data-rentulo-mobile-page="jak-to-funguje.html"],[data-rentulo-mobile-page="kontakt.html"],[data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) main :is(.manual-button,.contact-links a,.terms-button,.privacy-button,#nahlaseni-obsahu > a) {
+  box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  width: 100%; max-width: 100%; min-width: 0; min-height: 48px; height: auto;
+  padding: 10px 12px; border-radius: 11px; font-size: 14px; font-weight: 750;
+  line-height: 1.4; white-space: normal; text-align: center; overflow-wrap: anywhere;
+  text-decoration: none; box-shadow: none;
+}
+/* The two existing six-step guides are readable in a single column. */
+html[data-rentulo-mobile-page="jak-to-funguje.html"] .manual-top { margin: 0 0 18px; }
+html[data-rentulo-mobile-page="jak-to-funguje.html"] .manual-choice-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
+html[data-rentulo-mobile-page="jak-to-funguje.html"] .manual-choice-card { grid-template-rows: auto auto auto; }
+html[data-rentulo-mobile-page="jak-to-funguje.html"] .manual-choice-card h2 { margin: 0 0 8px; }
+html[data-rentulo-mobile-page="jak-to-funguje.html"] .manual-step { grid-template-columns: 32px minmax(0,1fr); gap: 10px; padding: 12px 0; }
+html[data-rentulo-mobile-page="jak-to-funguje.html"] .manual-step > span { width: 32px; height: 32px; border-radius: 10px; }
+html[data-rentulo-mobile-page="jak-to-funguje.html"] .manual-step > div { min-width: 0; }
+html[data-rentulo-mobile-page="jak-to-funguje.html"] .manual-step strong { font-size: 16px; line-height: 1.4; }
+html[data-rentulo-mobile-page="jak-to-funguje.html"] .manual-step p { color: #41534b; font-size: 15px; line-height: 1.6; font-weight: 400; }
+html[data-rentulo-mobile-page="jak-to-funguje.html"] .manual-button { margin-top: 12px; }
+html[data-rentulo-mobile-page="jak-to-funguje.html"] .manual-note-grid { margin-top: 12px; }
+html[data-rentulo-mobile-page="jak-to-funguje.html"] .manual-note { padding: 16px; border-radius: 16px; }
+html[data-rentulo-mobile-page="jak-to-funguje.html"] .manual-note strong { font-size: 16px; }
+html[data-rentulo-mobile-page="jak-to-funguje.html"] .manual-note span { font-size: 15px; line-height: 1.6; }
+/* Contact and the existing content-reporting anchor stay on the same page. */
+html[data-rentulo-mobile-page="kontakt.html"] .contact-hero,
+html:is([data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) :is(.terms-page-header,.privacy-page-header) {
+  padding: 0; margin: 0 0 18px; border: 0; background: transparent; box-shadow: none;
+}
+html[data-rentulo-mobile-page="kontakt.html"] :is(.contact-eyebrow,.contact-card-kicker) { text-transform: none; letter-spacing: 0; font-size: 13px; line-height: 1.4; }
+html[data-rentulo-mobile-page="kontakt.html"] .contact-eyebrow { margin-bottom: 5px; }
+html[data-rentulo-mobile-page="kontakt.html"] .contact-hero p,
+html:is([data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) :is(.terms-page-header,.privacy-page-header) p { font-size: 15px; line-height: 1.6; margin: 8px 0 0; color: #41534b; }
+html[data-rentulo-mobile-page="kontakt.html"] :is(.contact-grid,.contact-help-card,.contact-links) { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+html[data-rentulo-mobile-page="kontakt.html"] :is(.contact-grid,.contact-help-card,.contact-links-card) { margin-top: 12px; }
+html[data-rentulo-mobile-page="kontakt.html"] :is(.contact-card-text,.contact-help-card p) { font-size: 15px; line-height: 1.6; color: #41534b; }
+html[data-rentulo-mobile-page="kontakt.html"] .contact-details { margin-top: 12px; }
+html[data-rentulo-mobile-page="kontakt.html"] .contact-details > div { grid-template-columns: minmax(0,1fr); gap: 3px; padding: 12px 0; }
+html[data-rentulo-mobile-page="kontakt.html"] .contact-details dt { font-size: 13px; }
+html[data-rentulo-mobile-page="kontakt.html"] .contact-details dd { font-size: 15px; line-height: 1.55; }
+html[data-rentulo-mobile-page="kontakt.html"] .contact-details a { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; }
+html[data-rentulo-mobile-page="kontakt.html"] .contact-security-note { padding: 12px; font-size: 14px !important; line-height: 1.55 !important; }
+html[data-rentulo-mobile-page="kontakt.html"] #nahlaseni-obsahu > a { background: #e9f4ee; color: #176747; border: 1px solid #d5e6dc; }
+html[data-rentulo-mobile-page="kontakt.html"] .contact-links { gap: 8px; }
+html[data-rentulo-mobile-page="kontakt.html"] .contact-links a { justify-content: flex-start; text-align: left; }
+/* Keep every legal paragraph, list, title, version and anchor visible. */
+html:is([data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) :is(.terms-status,.privacy-status) {
+  max-width: 100%; min-height: 28px; height: auto; margin: 0 0 8px; padding: 6px 10px;
+  font-size: 12px; line-height: 1.4; white-space: normal; background: #e9f4ee; color: #176747; border-color: #d5e6dc;
+}
+html:is([data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) :is(.terms-warning,.privacy-warning) {
+  margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: #e9f4ee;
+  border: 1px solid #d5e6dc; font-size: 14px; line-height: 1.55; color: #264e3f;
+}
+html:is([data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) :is(.terms-section,.privacy-section) { padding: 18px 0; }
+html:is([data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) :is(.terms-section,.privacy-section):first-child { padding-top: 0; }
+html:is([data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) :is(.terms-section,.privacy-section) h2 { margin: 0 0 10px; font-size: 19px; }
+html:is([data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) :is(.terms-section,.privacy-section) h3 { margin: 14px 0 8px; font-size: 17px; }
+html:is([data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) :is(.terms-section,.privacy-section) :is(p,ul,ol) {
+  max-width: none; font-size: 16px; font-weight: 400; line-height: 1.65; color: #41534b;
+}
+html:is([data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) :is(.terms-section,.privacy-section) :is(ul,ol) { padding-left: 20px; }
+html:is([data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) :is(.terms-section,.privacy-section) li + li { margin-top: 8px; }
+html:is([data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) :is(.terms-section,.privacy-section) a { color: #176747; text-decoration: underline; text-underline-offset: 3px; }
+html:is([data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]) :is(.terms-actions,.privacy-actions) { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; padding-top: 14px; }
+
+/* Mobile 24 correction: no registration CTA for signed-in users.
+   While shared navigation resolves auth, hide the link to avoid a flash. */
+html:is([data-rentulo-mobile-page="obchodni-podminky.html"],[data-rentulo-mobile-page="ochrana-osobnich-udaju.html"]):not([data-rentulo-legal-guest="true"]) :is(.terms-actions,.privacy-actions) > a[href="registrace.html"] {
+  display: none !important;
+}

@@ -2,18 +2,25 @@
   "name": "rentulo-mobile",
   "version": "0.1.0",
   "private": true,
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "node build-mobile.mjs",
     "check": "node check-build.mjs",
     "cap": "cap"
   },
   "dependencies": {
-    "@capacitor/core": "8.6.3",
     "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
     "@capacitor/ios": "8.6.3"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.3"
+  },
+  "overrides": {
+    "@capacitor/cli": {
+      "tar": "8.1.5"
+    }
   }
 }

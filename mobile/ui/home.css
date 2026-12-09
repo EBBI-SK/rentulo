@@ -1,0 +1,128 @@
+/* App-only discovery page and separate search screen. */
+html[data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .header {
+  width: min(100% - 40px, 660px);
+  max-width: 660px;
+  padding: 18px 0 16px;
+  margin: 0 auto;
+  gap: 16px;
+  border-bottom: 1px solid var(--rentulo-line);
+}
+html[data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] main {
+  width: min(100% - 40px, 660px);
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 24px 0 16px;
+  flex: 1 0 auto;
+  display: block;
+}
+.mobile-home { display: grid; gap: 28px; min-width: 0; padding: 0 0 12px; }
+.mobile-home-intro { display: grid; gap: 8px; }
+.mobile-home-intro h1, .mobile-search-intro h1 { margin: 0; color: var(--rentulo-ink); font-size: clamp(25px, 6.7vw, 32px); line-height: 1.18; letter-spacing: -.035em; font-weight: 800; }
+.mobile-search-intro p { margin: 0; color: var(--rentulo-muted); font-size: 15px; line-height: 1.5; }
+.mobile-home h2 { margin: 0; color: var(--rentulo-ink); font-size: 21px; line-height: 1.3; font-weight: 800; letter-spacing: -.025em; }
+.mobile-home-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; margin: -1px; border: 0; }
+.mobile-home-icon, .mobile-home-chevron { width: 23px; height: 23px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mobile-home-search { position: relative; z-index: 31; display: grid; gap: 14px; min-width: 0; }
+.mobile-home-fields { border: 1px solid #d5e2da; border-radius: 18px; background: white; padding: 0 16px; box-shadow: 0 4px 16px #10201908; }
+.mobile-home-search-row, .mobile-home-place { display: flex; align-items: center; gap: 13px; min-width: 0; min-height: 79px; color: var(--rentulo-green); position: relative; padding: 12px 0; }
+.mobile-home-place, .mobile-home-date { border-top: 1px solid var(--rentulo-line); }
+.mobile-home-field-copy { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.mobile-home-field-copy label { font-size: 14px; font-weight: 700; color: var(--rentulo-ink); }
+.mobile-home-field-copy input { width: 100%; min-width: 0; min-height: 32px; border: 0; padding: 2px 0; background: transparent; color: var(--rentulo-ink); font-size: 16px; font-weight: 500; outline: 0; text-overflow: ellipsis; }
+.mobile-home-field-copy input::placeholder { opacity: 1; color: var(--rentulo-muted); }
+.mobile-home-locate { width: 44px; height: 44px; flex: 0 0 44px; border: 0; display: grid; place-items: center; cursor: pointer; border-radius: 12px; background: var(--rentulo-green-soft); color: var(--rentulo-green); }
+.mobile-home-locate:disabled { opacity: .5; cursor: wait; }
+.mobile-home-location-status:not([hidden]) { position: absolute; top: 100%; right: 0; max-width: 100%; z-index: 40; padding: 12px; background: white; border: 1px solid var(--rentulo-line); border-radius: 12px; box-shadow: 0 8px 24px #1020191a; color: var(--rentulo-ink); font-size: 14px; }
+.mobile-home-submit { min-height: 56px; width: 100%; border: 0; border-radius: 14px; background: #00835a; color: #fff; font-size: 17px; font-weight: 800; display: flex; justify-content: center; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; }
+.mobile-home-submit:hover { background: #006846; }
+.mobile-home-date { min-width: 0; position: relative; }
+.mobile-home-date .search-date-picker > summary { min-height: 66px; display: flex; align-items: center; justify-content: flex-start; gap: 13px; padding: 12px 0; color: var(--rentulo-ink); font-size: 16px; font-weight: 600; cursor: pointer; list-style: none; }
+.mobile-home-date .search-date-picker > summary svg { color: var(--rentulo-green); order: -1; width: 23px; height: 23px; flex: 0 0 23px; }
+.mobile-home-date .search-date-picker > summary span { white-space: normal; }
+.mobile-home-date .search-date-picker > summary::after { content: ''; width: 8px; height: 8px; border-right: 1.7px solid var(--rentulo-muted); border-bottom: 1.7px solid var(--rentulo-muted); transform: rotate(45deg); margin: -4px 4px 0 6px; flex: 0 0 auto; }
+.mobile-home-date .search-date-picker[open] > summary::after { transform: rotate(225deg); margin-top: 4px; }
+.mobile-home-date .search-date-picker { position: static; }
+.mobile-home-date .search-date-popover { position: static; width: 100%; max-width: 100%; margin: 0 0 14px; padding: 12px; border-radius: 12px; background: var(--rentulo-page); border: 1px solid var(--rentulo-line); transform: none; box-shadow: none; }
+.mobile-home-date .search-date-popover input[type="date"] { font-size: 16px; min-height: 44px; }
+.mobile-home-date .search-date-clear { min-height: 44px; }
+.mobile-home-map > summary { min-height: 48px; display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; background: white; border: 1px solid var(--rentulo-line); border-radius: 13px; padding: 12px 14px; color: var(--rentulo-green-dark); font-size: 15px; line-height: 1.3; font-weight: 700; cursor: pointer; list-style: none; }
+.mobile-home button:focus-visible, .mobile-home a:focus-visible, .mobile-home input:focus-visible, .mobile-home summary:focus-visible { outline: 2px solid #00835a; outline-offset: 3px; }
+.mobile-home-search-row:focus-within, .mobile-home-place:focus-within { color: #00835a; }
+.mobile-home-categories, .mobile-home-listings { display: grid; gap: 14px; min-width: 0; }
+html[data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .mobile-home .home-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 12px; margin: 0; }
+html[data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .mobile-home .home-point-button { min-width: 0; min-height: 108px; gap: 7px; padding: 10px 6px; border-radius: 13px; background: white; box-shadow: none; }
+html[data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .mobile-home .home-category-icon { width: 100%; height: clamp(50px, 14vw, 75px); }
+html[data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .mobile-home .home-point-button > span { font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; max-width: 100%; }
+.mobile-home-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mobile-home-section-head a { display: flex; align-items: center; justify-content: flex-end; min-height: 44px; text-align: right; font-size: 13px; line-height: 1.3; font-weight: 800; color: var(--rentulo-green); }
+.mobile-home-feed-status { background: white; border: 1px solid var(--rentulo-line); border-radius: 14px; padding: 16px; margin: 0; font-size: 14px; color: var(--rentulo-muted); line-height: 1.5; }
+.mobile-home-feed-status[hidden], .mobile-home .home-map-previews[hidden] { display: none; }
+html[data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .mobile-home .home-map-previews { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+@media (min-width: 600px) {
+  html[data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .mobile-home .home-map-previews { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.mobile-home .home-map-preview { min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; border-radius: 14px; overflow: hidden; box-shadow: 0 3px 10px #10201908; }
+.mobile-home .home-map-preview-photo { display: grid; place-items: center; width: 100%; height: auto; aspect-ratio: 4 / 3; flex: 0 0 auto; border-radius: 0; background: var(--rentulo-green-soft); color: var(--rentulo-green); }
+.mobile-home .home-map-preview-photo img { width: 100%; height: 100%; object-fit: cover; }
+.mobile-home .home-map-preview-copy { min-width: 0; display: flex; flex-direction: column; padding: 10px 11px 12px; gap: 4px; }
+.mobile-home .home-map-preview-title { font-size: 17px; line-height: 1.35; padding: 0; white-space: normal; overflow-wrap: anywhere; }
+.mobile-home .home-map-preview-city { order: 2; font-size: 14px; line-height: 1.4; padding: 0; white-space: normal; overflow-wrap: anywhere; }
+.mobile-home .home-map-preview-price { font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; color: var(--rentulo-green); padding: 0; white-space: normal; }
+.mobile-home-map > summary { justify-content: flex-start; }
+.mobile-home-map > summary::-webkit-details-marker { display: none; }
+.mobile-home-map .mobile-home-chevron { margin-left: auto; width: 18px; height: 18px; }
+.mobile-home-map[open] .mobile-home-chevron { transform: rotate(180deg); }
+html[data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .mobile-home .home-map-stage { position: relative; width: 100%; height: 330px; min-height: 260px; margin: 10px 0 0; }
+.mobile-home .home-availability-note { margin: 0; font-size: 12px; line-height: 1.4; }
+@media (max-width: 359px) {
+  html[data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] main,
+  html[data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .header { width: calc(100% - 32px); }
+  html[data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .mobile-home .home-points { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mobile-home h2 { font-size: 19px; }
+  .mobile-home-fields { padding: 0 12px; }
+  .mobile-home .home-map-preview-copy { padding: 8px; }
+}
+
+/* Browse first; the validated search form is shown on its own local screen. */
+.mobile-home [hidden], .mobile-home .mobile-browse-only[hidden], .mobile-home .mobile-search-only[hidden] { display: none !important; }
+.mobile-browse-actions { display: grid; gap: 12px; }
+.mobile-browse-search, .mobile-browse-location { display: flex; align-items: center; gap: 13px; min-width: 0; min-height: 60px; padding: 14px 16px; border: 1px solid #d5e2da; border-radius: 17px; color: var(--rentulo-ink); background: #fff; text-decoration: none; font-size: 16px; font-weight: 700; }
+.mobile-browse-search .mobile-home-icon, .mobile-browse-location .mobile-home-icon { color: var(--rentulo-green); }
+.mobile-browse-search > span, .mobile-browse-location > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mobile-browse-arrow { width: 20px; height: 20px; flex: 0 0 20px; stroke: var(--rentulo-green); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.mobile-browse-search { border: 2px solid #176747; background: #e9f4ee; color: #0e5037; font-size: 17px; font-weight: 800; }
+.mobile-browse-location { min-height: 52px; padding: 12px 16px; border: 1px solid #d5e2da; background: #fff; color: var(--rentulo-green-dark); font-size: 15px; }
+.mobile-search-intro { display: grid; gap: 13px; }
+.mobile-search-intro .rentulo-mobile-back { justify-self: start; }
+html[data-mobile-home-view="search"] #homePlatformReviews { display: none !important; }
+
+/* Secondary help and legal links scroll with home content. The fixed tab
+   bar stays the sole primary navigation; never duplicate it in the footer. */
+.mobile-home-footer {
+  width: min(100% - 40px, 660px);
+  max-width: 660px;
+  margin: 16px auto 0;
+  padding: 4px 0 8px;
+  border-top: 1px solid var(--rentulo-line);
+  color: var(--rentulo-muted);
+  min-width: 0;
+  flex: 0 0 auto;
+}
+.mobile-home-footer[hidden], html[data-mobile-home-view="search"] .mobile-home-footer { display: none !important; }
+.mobile-home-footer-links { display: grid; width: 100%; gap: 0; }
+.mobile-home-footer-links a { display: flex; align-items: center; justify-content: space-between; gap: 10px; box-sizing: border-box; min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--rentulo-line); color: var(--rentulo-muted); text-decoration: none; font-size: 13px; line-height: 1.4; font-weight: 500; }
+.mobile-home-footer-links a span { min-width: 0; overflow-wrap: anywhere; }
+.mobile-home-footer-links a::after { content: ''; width: 6px; height: 6px; flex: 0 0 6px; border-top: 1.25px solid var(--rentulo-muted); border-right: 1.25px solid var(--rentulo-muted); transform: rotate(45deg); margin-right: 4px; }
+.mobile-home-footer a:focus-visible { outline: 2px solid #00835a; outline-offset: 3px; border-radius: 4px; }
+.mobile-home-footer-credit { margin: 8px 0 0; color: var(--rentulo-muted); font-size: 11px; line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
+@media (max-width: 359px) { .mobile-home-footer { width: calc(100% - 32px); } }
+
+/* A secondary, single-tap invitation for owners, below the latest listings. */
+.mobile-home-owner-card { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 80px; padding: 14px; background: #e9f4ee; border: 1px solid #d5e2da; border-radius: 16px; color: var(--rentulo-green-dark); text-decoration: none; }
+.mobile-home-owner-icon { display: grid; place-items: center; width: 44px; height: 44px; flex: 0 0 44px; border-radius: 50%; background: #176747; color: #fff; }
+.mobile-home-owner-copy { display: grid; gap: 5px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mobile-home-owner-copy strong { font-size: 15px; line-height: 1.35; font-weight: 800; }
+#mobileOwnerCardDescription { color: #40594e; font-size: 14px; line-height: 1.4; font-weight: 500; }
+#mobileOwnerCardAction { font-size: 14px; line-height: 1.3; font-weight: 800; color: #176747; }
+.mobile-home-owner-card > .mobile-browse-arrow { flex-basis: 18px; width: 18px; height: 18px; }
+@media (max-width: 359px) { .mobile-home-owner-card { gap: 9px; padding: 12px; } .mobile-home-owner-icon { width: 36px; height: 36px; flex-basis: 36px; } }

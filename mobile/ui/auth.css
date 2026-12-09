@@ -1,0 +1,144 @@
+/* Rentulo Mobile 22: visual-only authentication screens. */
+html:is([data-rentulo-mobile-page="prihlaseni.html"], [data-rentulo-mobile-page="registrace.html"], [data-rentulo-mobile-page="obnova-hesla.html"], [data-rentulo-mobile-page="ucet-vytvoren.html"]) {
+  --mobile-auth-width: min(calc(100% - 40px), 660px);
+  --mobile-auth-field: #f7faf8;
+  scroll-padding-bottom: 20px;
+}
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) .header {
+  box-sizing: border-box;
+  width: var(--mobile-auth-width);
+  margin: 0 auto;
+  padding: 14px 0 4px !important;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) .header > .logo { gap: 8px !important; min-height: 44px; }
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) .header .logo-icon { width: 36px !important; height: 36px !important; flex: 0 0 36px !important; }
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) .header .logo-text strong { font-size: 20px !important; }
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.auth-page, .registration-page, .account-created-page) {
+  box-sizing: border-box;
+  width: var(--mobile-auth-width);
+  min-width: 0;
+  margin: 0 auto;
+  padding: 0 0 24px;
+  overflow-wrap: anywhere;
+}
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) .rentulo-mobile-back { margin-bottom: 4px; padding-left: 4px; font-size: 14px; }
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.auth-card, .registration-shell, .account-created-shell) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  gap: 14px;
+}
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.auth-intro, .registration-intro, .account-created-intro) {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.eyebrow, .registration-eyebrow, .account-created-eyebrow) {
+  font-size: 13px;
+  line-height: 1.4;
+  margin: 0 0 5px;
+}
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.auth-intro, .registration-intro, .account-created-intro) h1 {
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+  margin: 0 0 8px;
+  color: var(--rentulo-ink);
+}
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.auth-intro > p:not(.eyebrow), .registration-description, .account-created-description) {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--rentulo-muted);
+}
+html[data-rentulo-mobile-page="registrace.html"] .registration-description + .registration-description { margin-top: 10px; }
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.auth-helper-box, .registration-helper) {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #dfeae4;
+  border-radius: 12px;
+  background: #edf5f0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.auth-form, .registration-form, .account-created-content) {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--rentulo-line);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(16, 32, 25, .035);
+}
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) .auth-form { gap: 14px; }
+html[data-rentulo-mobile-page="registrace.html"] .registration-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.form-group, .registration-field) { min-width: 0; gap: 6px; }
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.form-group, .registration-field) label { font-size: 14px; line-height: 1.4; font-weight: 700; }
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.form-group input, .registration-field input, .registration-field select):not([type="checkbox"]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 12px;
+  font-size: 16px;
+  background: var(--mobile-auth-field);
+  border: 1px solid #e0e8e3;
+  border-radius: 12px;
+}
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.form-group input, .registration-field input, .registration-field select):focus-visible { border-color: var(--rentulo-green); }
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.form-group input, .registration-field input, .registration-field select).input-error { border-color: #dc3545; }
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) .password-input-wrap > input { padding-right: 56px !important; }
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) .password-visibility-button { width: 44px; height: 44px; right: 2px; }
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.terms-check, .registration-check) {
+  box-sizing: border-box;
+  grid-template-columns: 20px minmax(0, 1fr);
+  min-height: 48px;
+  padding: 12px;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+  background: #f7faf8;
+  color: var(--rentulo-ink);
+  border-radius: 12px;
+}
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.terms-check, .registration-check) input { width: 20px; height: 20px; }
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.auth-button, .registration-submit) {
+  width: 100%;
+  min-height: 48px;
+  height: auto;
+  padding: 12px 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.4;
+  border-radius: 12px;
+}
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.auth-note, .registration-signin-note) { font-size: 14px; line-height: 1.5; }
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) :is(.auth-note, .registration-signin-note) a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+html[data-rentulo-mobile-page]:not([data-rentulo-mobile-tabs]) .auth-note-right { text-align: right; margin: -8px 0 -8px; }
+html[data-rentulo-mobile-page="registrace.html"] .registration-note { font-size: 13px; line-height: 1.5; }
+html[data-rentulo-mobile-page="ucet-vytvoren.html"] .account-created-brand-mark { display: none; /* Header already carries the same brand mark. */ }
+html[data-rentulo-mobile-page="ucet-vytvoren.html"] .account-created-step-list { grid-template-columns: minmax(0, 1fr); }
+html[data-rentulo-mobile-page="ucet-vytvoren.html"] .account-created-steps h2 { font-size: 19px; line-height: 1.35; }
+html[data-rentulo-mobile-page="ucet-vytvoren.html"] .account-created-step { padding: 14px; border-radius: 12px; background: #f7faf8; }
+html[data-rentulo-mobile-page="ucet-vytvoren.html"] .account-created-note { padding: 12px 14px; margin-top: 14px; border-radius: 12px; }
