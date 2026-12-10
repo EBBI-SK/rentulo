@@ -376,3 +376,12 @@ Dnešná dokumentačná aktualizácia nemení aplikačný kód, SQL, verejné pr
 - Build a check PASS. Vizualna kontrola na iPhone cez Safari potvrdena.
 - Testovacie hodnotenie preverit pred publikovanim.
 - Produkcia, databaza a povodny web bez zmien.
+
+## 10. 12. 2026 - Rentulo Mobile - balik 26
+
+- Staly lokalny TEST server na porte 8089.
+- Vypnuta cache a automaticke obnovenie uvodnej obrazovky.
+- Rozpracovane formulare sa automaticky neobnovuju.
+- Build a check PASS, preview testy 6/6 PASS.
+- Obnovenie na iPhone po restarte servera potvrdene.
+- Produkcia, databaza a dizajn bez zmien.

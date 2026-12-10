@@ -228,3 +228,12 @@ Predchádzajúca etapa 3 bola prakticky potvrdená, ale nahradená samostatnou �
 - Iba mobilny ucet: odstranene logo v hlavicke, nahradene jednym kontextovym odkazom Spat ako v Historii. Pouzite existujuce data-rentulo-back, preklad history.back a bezpecny fallback index.html. Bez noveho JS, zmien autentifikacie alebo webovych zdrojov. Profil a kompaktna pomoc nezmenene.
 - Cielene staticke kontroly uctu a navigacie na 19 strankach, simulovany existujuci kontextovy handler a vsetkych 5 prekladov PASS. Priamy prehliadacovy test blokovany prostredim; skutocny build a navrat na telefone overi operator.
 - TEST zostava rentulo.eu a testovaci backend, PROD rentulo.com. Bez zmeny konfiguracie, commitu, pushu alebo nasadenia.
+
+## 10. 12. 2026 - Rentulo Mobile - balik 26
+
+- Staly lokalny TEST server na porte 8089.
+- Vypnuta cache a automaticke obnovenie uvodnej obrazovky.
+- Rozpracovane formulare sa automaticky neobnovuju.
+- Build a check PASS, preview testy 6/6 PASS.
+- Obnovenie na iPhone po restarte servera potvrdene.
+- Produkcia, databaza a dizajn bez zmien.
