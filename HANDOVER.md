@@ -368,3 +368,11 @@ Dnešná dokumentačná aktualizácia nemení aplikačný kód, SQL, verejné pr
 - V mobilnom detaile sa pri platnom vybranom termine neprihlasenemu navstevnikovi pod oznacenim orientacnej ceny zobrazi rozpis poctu dni x denne sadzby. Pouziva rovnaky povodny vypocet a formatter ako celkova cena; jednotka dni je lokalizovana cez Intl pre CZ/SK/EN/DE/PL. Pri neplatnom alebo prilis kratkom termine sa odhad nezobrazuje. Skutocna dostupnost sa overuje po vybere casu prevzatia. Ostatny dizajn, formular, prihlasovaci navrat s datumami a rezervacna logika bez zmien.
 - Zdroje: `mobile/compose-detail.mjs`, `mobile/ui/detail.css`, `mobile/check-detail.mjs`. 1324/1324 povodnych testov, oba buildy a mobilne kontroly PASS; overene aj jeden den, tri dni, desatinna cena a vsetky jazyky. Offline Chromium: 5 jazykov x 6 sirok (320/375/440/599/600/820 px), bez horizontalneho pretecenia; na 440 x 956 px rozpis, cena aj prihlasovacie tlacidlo nad spodnou navigaciou. Simulovane roly a dostupnost, bez sietovych zapisov. Webovy build nezmeneny.
 - Nasleduje vizualna kontrola v Chrome operatora s TEST udajmi a test prihlasenia s navratom do detailu a zachovanim terminu. Zatial necommitovat. Bez nasadenia alebo zmeny databazy.
+
+## 10. 12. 2026 - Rentulo Mobile - balik 25
+
+- Doladenie uvodnej obrazovky v piatich jazykoch.
+- Kompaktnejsie kategorie a citatelnejsia paticka.
+- Build a check PASS. Vizualna kontrola na iPhone cez Safari potvrdena.
+- Testovacie hodnotenie preverit pred publikovanim.
+- Produkcia, databaza a povodny web bez zmien.

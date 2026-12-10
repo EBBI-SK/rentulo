@@ -9,7 +9,7 @@ const source = read('home-page.js');
 const ui = read('mobile-home.js');
 const create = () => ({children: [], listeners: {}, dataset: {}, attributes: {}, hidden: false, textContent: '', value: '', open: false, classList: { toggle(){}, add(){}, remove(){} }, append(...items){this.children.push(...items)}, appendChild(item){this.children.push(item)}, replaceChildren(){this.children=[]}, addEventListener(event, fn){this.listeners[event]=fn}, removeAttribute(name){delete this.attributes[name]}, setAttribute(name, value){this.attributes[name]=value}});
 const ids = Object.fromEntries(['homeMapPreviews','mobileHomeFeedStatus','mobileHomeMap','homeMapStatus','homeMapEmptyStatus','home-search-what','home-search-where','homeSearchForm','home-date-from','home-date-to','home-search-when','home-when-value','home-date-error','home-date-clear'].map(id=>[id,create()]));
-const labels = ['categories','latest','all','map','title','subtitle','itemLabel','locationLabel','searchTitle','searchLink','chooseLocation','back','ownerTitle','ownerDescription','ownerAction'].map(key=>({...create(), dataset:{mobileHomeText:key}}));
+const labels = ['categories','latest','all','map','title','subtitle','itemLabel','locationLabel','searchTitle','searchLink','chooseLocation','back','ownerTitle','ownerDescription','ownerAction','introCopy'].map(key=>({...create(), dataset:{mobileHomeText:key}}));
 const placeholders = ['itemPlaceholder','locationPlaceholder'].map(key=>({...create(), dataset:{mobileHomePlaceholder:key}}));
 const categories = ['Domácnost','Zahrada','Stavba','Hobby','Párty','Ostatní'].map(key=>({...create(), dataset:{category:key}}));
 const events = {};
@@ -30,6 +30,8 @@ assert.equal(document.documentElement.dataset.mobileHomeView,'browse');
 assert.ok(searchNodes.every(n=>n.hidden)); assert.ok(browseNodes.every(n=>!n.hidden));
 assert.equal(ownerCard.hidden,false);
 const html=readFileSync(join(mobile,'www','index.html'),'utf8');
+assert.match(html, /<div class="mobile-home-intro mobile-browse-only">\s*<h1[^>]*>[^<]+<\/h1>\s*<p class="mobile-home-intro-copy" data-mobile-home-text="introCopy">Půjčujte si věci od lidí ve svém okolí\.<\/p>/);
+assert.equal((html.match(/data-mobile-home-text="introCopy"/g)||[]).length,1);
 // Responsive listing columns are app-only. Categories retain their own breakpoint.
 const homeCss=readFileSync(join(mobile,'www','css','mobile-home.css'),'utf8');
 assert.match(homeCss,/\.mobile-home \.home-map-previews \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
@@ -55,6 +57,7 @@ assert.deepEqual(ids.homeMapPreviews.children.map(c=>c.href),['detail.html?id=b'
 assert.equal(ids.homeMapPreviews.children[0].children[1].children[0].textContent,'<img onerror=alert(1)>');
 for (const [lang, heading] of Object.entries({cs:'Nejnovější nabídky',sk:'Najnovšie ponuky',en:'Latest listings',de:'Neueste Angebote',pl:'Najnowsze oferty'})) {
  language=lang;events.rentuloLanguageChanged.at(-1)();assert.equal(labels[1].textContent,heading);
+ assert.equal(labels.find(label=>label.dataset.mobileHomeText==='introCopy').textContent,({"cs":"Půjčujte si věci od lidí ve svém okolí.","sk":"Požičiavajte si veci od ľudí vo svojom okolí.","en":"Rent things from people near you.","de":"Mieten Sie Dinge von Menschen in Ihrer Nähe.","pl":"Wypożyczaj rzeczy od osób w swojej okolicy."})[lang]);
  for (const label of labels) assert.ok(label.textContent?.length > 0, lang + ' ' + label.dataset.mobileHomeText);
  for (const placeholder of placeholders) assert.ok(placeholder.placeholder?.length > 0, lang + ' ' + placeholder.dataset.mobileHomePlaceholder);
 }
