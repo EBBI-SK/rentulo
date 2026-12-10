@@ -385,3 +385,12 @@ Dnešná dokumentačná aktualizácia nemení aplikačný kód, SQL, verejné pr
 - Build a check PASS, preview testy 6/6 PASS.
 - Obnovenie na iPhone po restarte servera potvrdene.
 - Produkcia, databaza a dizajn bez zmien.
+
+## 10. 12. 2026 - Rentulo Mobile - balik 27C
+
+- Zjednotenie rozmerov tlacidiel lokality, terminu a filtrov.
+- Rovnomerne odsadenie datumovych poli.
+- Oprava zvisleho zarovnania datumov v iPhone Safari.
+- Build a check PASS, preview testy 6/6 PASS.
+- Vizualna kontrola na iPhone potvrdena.
+- Produkcia, databaza a funkcna logika bez zmien.

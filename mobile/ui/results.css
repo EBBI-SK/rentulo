@@ -19,11 +19,11 @@ html[data-rentulo-mobile-page="vysledky.html"] .mobile-results-heading .results-
 html[data-rentulo-mobile-page="vysledky.html"] .mobile-results #results-search-button { flex: 0 0 auto; width: auto; min-width: 44px; min-height: 48px; margin: 0; padding: 0 12px; border-radius: 11px; font-size: 14px; box-shadow: none; }
 .mobile-results #results-search-button::after { display: none; }
 .mobile-results .results-search-button-label { position: static; width: auto; height: auto; margin: 0; clip: auto; overflow: visible; white-space: normal; }
-.mobile-results-toolbar { position: relative; z-index: 20; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; min-width: 0; }
-.mobile-results-toolbar > details { position: static; min-width: 0; }
-.mobile-results-toolbar > details > summary { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; min-width: 0; min-height: 66px; padding: 8px 4px; background: #fff; border: 1px solid #d5e2da; border-radius: 13px; font-size: 14px; color: #176747; font-weight: 700; line-height: 1.25; text-align: center; cursor: pointer; list-style: none; overflow-wrap: anywhere; }
+.mobile-results-toolbar { position: relative; z-index: 20; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; min-width: 0; align-items: stretch; }
+.mobile-results-toolbar > details { position: static; min-width: 0; width: 100%; margin: 0; padding: 0; }
+.mobile-results-toolbar > details > summary { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; justify-items: center; gap: 6px; box-sizing: border-box; width: 100%; height: 100%; min-width: 0; min-height: 66px; margin: 0; padding: 9px 4px; background: #fff; border: 1px solid #d5e2da; border-radius: 13px; font-size: 14px; color: #176747; font-weight: 700; line-height: 1.25; text-align: center; cursor: pointer; list-style: none; overflow-wrap: anywhere; }
 .mobile-results-toolbar > details > summary::-webkit-details-marker { display: none; }
-.mobile-results-toolbar > details > summary span { white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
+.mobile-results-toolbar > details > summary span { white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; overflow: visible; text-overflow: clip; }
 .mobile-results-toolbar > details > summary svg { color: #176747; order: -1; flex: 0 0 22px; }
 .mobile-results-toolbar > details[open] > summary, .mobile-results-toolbar > details[data-active] > summary, .mobile-results-toolbar > details.has-dates > summary { border-color: #176747; background: #e9f4ee; color: #0e5037; }
 .mobile-results-toolbar small { max-width: 100%; font-size: 11px; font-weight: 500; overflow-wrap: anywhere; }
@@ -34,7 +34,23 @@ html[data-rentulo-mobile-page="vysledky.html"] .mobile-results #results-search-b
 html[data-rentulo-mobile-page="vysledky.html"] body[data-navigation-page="vysledky"] .mobile-results .filters-card { position: static; display: grid; grid-template-columns: 1fr; gap: 12px; padding: 0; margin: 0; border: 0; box-shadow: none; background: transparent; }
 .mobile-results .filters-card h2 { margin: 0; font-size: 18px; }
 .mobile-results .filters-card select { min-height: 48px; font-size: 16px !important; }
-.mobile-results .search-date-control input[type="date"] { min-height: 48px; font-size: 16px; }
+/* Keep native iOS date controls within their grid tracks. */
+.mobile-results-toolbar .search-date-popover { box-sizing: border-box; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mobile-results-toolbar .search-date-control { min-width: 0; width: 100%; }
+.mobile-results-toolbar .search-date-control input[type="date"] {
+  display: flex; align-items: center; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%;
+  height: 44px; min-height: 44px; margin: 0; padding: 0 6px; font-size: 16px; line-height: normal;
+  -webkit-appearance: none; appearance: none;
+}
+/* iOS renders the date as a separate value box. Match its line-height to the
+   input's content height (44px minus the two 1px borders), including when empty. */
+.mobile-results-toolbar .search-date-control input[type="date"]::-webkit-date-and-time-value {
+  display: block; box-sizing: border-box; width: 100%; min-width: 0; height: 42px;
+  margin: 0; padding: 0; line-height: 42px; text-align: center;
+}
+@media (max-width: 359px) {
+  .mobile-results-toolbar .search-date-popover { grid-template-columns: minmax(0, 1fr); }
+}
 .mobile-results .search-date-clear { min-height: 44px; }
 .mobile-results-apply { min-height: 48px; padding: 10px 12px; border: 0; border-radius: 11px; background: #00835a; color: #fff; font-size: 15px; font-weight: 750; cursor: pointer; }
 .mobile-results .nearby-results-banner, .mobile-results .results-date-status { margin: 0; }
