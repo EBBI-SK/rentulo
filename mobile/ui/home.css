@@ -139,3 +139,37 @@ html[data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .m
 html[data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .mobile-home .home-category-icon { height: clamp(44px, 12.5vw, 68px); }
 .mobile-home .home-availability-note, .mobile-home-footer-links a { color: #40594e; }
 .mobile-home-footer-credit { color: #52665c; }
+
+/* Mobile 31: more of the real listings above the fixed tabs, without shrinking text. */
+html[data-mobile-home-view="browse"][data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .header {
+  padding: 10px 0 10px;
+}
+html[data-mobile-home-view="browse"][data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .header .logo-icon {
+  width: 40px !important;
+  height: 40px !important;
+  flex-basis: 40px !important;
+}
+html[data-mobile-home-view="browse"][data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .header .logo-text strong {
+  font-size: 24px !important;
+}
+html[data-mobile-home-view="browse"][data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] main { padding-top: 12px; }
+html[data-mobile-home-view="browse"] .mobile-home { gap: 14px; }
+html[data-mobile-home-view="browse"] .mobile-home-intro { gap: 4px; }
+html[data-mobile-home-view="browse"] .mobile-browse-actions { gap: 8px; }
+html[data-mobile-home-view="browse"] .mobile-browse-search { min-height: 56px; padding: 10px 14px; }
+html[data-mobile-home-view="browse"] .mobile-browse-location { min-height: 48px; padding: 10px 14px; }
+html[data-mobile-home-view="browse"] .mobile-home-categories,
+html[data-mobile-home-view="browse"] .mobile-home-listings { gap: 8px; }
+html[data-mobile-home-view="browse"][data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .mobile-home .home-points { gap: 8px; }
+html[data-mobile-home-view="browse"][data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .mobile-home .home-point-button {
+  min-height: 84px;
+  padding: 6px;
+  gap: 4px;
+}
+html[data-mobile-home-view="browse"][data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .mobile-home .home-category-icon { height: clamp(42px, 11.5vw, 64px); }
+html[data-mobile-home-view="browse"] .mobile-home .home-map-preview-photo { aspect-ratio: 3 / 2; }
+html[data-mobile-home-view="browse"] .mobile-home .home-map-preview-copy { padding: 8px 10px 10px; gap: 3px; }
+@media (max-width: 359px) {
+  html[data-mobile-home-view="browse"] .mobile-home .home-map-preview-copy { padding: 8px; }
+  html[data-mobile-home-view="browse"][data-rentulo-mobile-page="index.html"] body[data-navigation-page="uvod"] .header .logo-text strong { font-size: 21px !important; }
+}
