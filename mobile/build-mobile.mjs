@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { composeMobileHome, adaptMobileScripts } from './compose-home.mjs';
 import { composeMobileResults, adaptMobileResults } from './compose-results.mjs';
 import { composeMobileDetail, adaptMobileDetail } from './compose-detail.mjs';
+import { adaptMobileIdentity } from './compose-identity.mjs';
 
 const mobile = fileURLToPath(new URL('.', import.meta.url));
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -86,6 +87,7 @@ copyFileSync(join(mobile, 'ui', 'home.js'), join(output, 'js', 'mobile-home.js')
 copyFileSync(join(mobile, 'ui', 'results.css'), join(output, 'css', 'mobile-results.css'));
 copyFileSync(join(mobile, 'ui', 'results.js'), join(output, 'js', 'mobile-results.js'));
 adaptMobileScripts(output);
+adaptMobileIdentity(output);
 adaptMobileResults(output);
 copyFileSync(join(mobile, 'ui', 'detail.css'), join(output, 'css', 'mobile-detail.css'));
 adaptMobileDetail(output);

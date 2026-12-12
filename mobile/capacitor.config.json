@@ -1,5 +1,6 @@
 {
   "appId": "com.rentulo.app.test",
   "appName": "Rentulo TEST",
-  "webDir": "www"
+  "webDir": "www",
+  "loggingBehavior": "none"
 }

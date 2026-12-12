@@ -1,9 +1,18 @@
 const TEST_SUPABASE_URL = "https://vspposovhdgvbeukoivh.supabase.co";
+// Only these HTTPS web origins can be persisted as callback destinations.
 const TEST_ORIGINS = new Set(["https://rentulo.eu", "https://www.rentulo.eu"]);
+// Capacitor 8 Android serves bundled assets from this local origin. CORS is
+// transport policy, not authentication; the existing user-JWT checks still apply.
+const ANDROID_ORIGIN = "https://localhost";
 const DIDIT_SESSION_URL = "https://verification.didit.me/v3/session/";
 const CONSENT_VERSION = "rentulo-biometric-v1-2026-12-02";
 const LANGUAGES = new Set(["cs", "sk", "en", "de", "pl"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isSessionToken(value) {
+  return typeof value === "string" && value.length > 0 && value.length <= 8192 &&
+    !/\s/.test(value) && !value.includes("://");
+}
 
 function isVerificationLink(value) {
   if (typeof value !== "string") return false;
@@ -47,6 +56,11 @@ export function createDiditSessionHandler({ getEnv, request }) {
   /** @param {Request} req */
   return async function handle(req) {
     const origin = req.headers.get("origin");
+    const nativeAndroid = origin === ANDROID_ORIGIN;
+    const allowedOrigin = nativeAndroid || TEST_ORIGINS.has(origin);
+    // callback_origin is the actual hosted fallback destination, not the
+    // request origin. Native SDK returns through its callback to the app.
+    const callbackOrigin = nativeAndroid ? "https://rentulo.eu" : (origin || "https://rentulo.eu");
     const headers = {
       "Cache-Control": "no-store",
       "Content-Type": "application/json",
@@ -54,7 +68,7 @@ export function createDiditSessionHandler({ getEnv, request }) {
       "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
     };
-    if (origin && TEST_ORIGINS.has(origin)) {
+    if (origin && allowedOrigin) {
       headers["Access-Control-Allow-Origin"] = origin;
     }
     const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers });
@@ -71,7 +85,7 @@ export function createDiditSessionHandler({ getEnv, request }) {
     if (!apiKey.startsWith("sk_test_") || !UUID.test(workflowId) || !anonKey || !serviceKey) {
       return fail(503, "SANDBOX_CONFIGURATION_REQUIRED");
     }
-    if (origin && !TEST_ORIGINS.has(origin)) return fail(403, "ORIGIN_NOT_ALLOWED");
+    if (origin && !allowedOrigin) return fail(403, "ORIGIN_NOT_ALLOWED");
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
     if (req.method !== "POST") return fail(405, "METHOD_NOT_ALLOWED");
 
@@ -115,7 +129,7 @@ export function createDiditSessionHandler({ getEnv, request }) {
       if (action === "start" && profile.is_verified !== false) return fail(409, "VERIFICATION_NOT_REQUIRED");
 
       // The evidence table remains inaccessible to browser roles. The authenticated
-      // actor is the only permitted filter; no identity or session token is returned.
+      // actor is the only permitted filter; status never exposes session tokens or identity data.
       const evidenceUrl = new URL(`${supabaseUrl}/rest/v1/didit_verification_sessions`);
       evidenceUrl.searchParams.set("select", "session_id,provider_status,result_reason,verified_at");
       evidenceUrl.searchParams.set("user_id", `eq.${actor.id}`);
@@ -157,7 +171,7 @@ export function createDiditSessionHandler({ getEnv, request }) {
       const accepted = body.consentAccepted === true && body.consentVersion === CONSENT_VERSION && LANGUAGES.has(body.language);
       const consentResponse = await rpc("begin_didit_test_consent", {
         p_user_id: actor.id, p_workflow_id: workflowId, p_version: accepted ? CONSENT_VERSION : null,
-        p_language: accepted ? body.language : null, p_origin: origin || "https://rentulo.eu", p_accepted: accepted,
+        p_language: accepted ? body.language : null, p_origin: callbackOrigin, p_accepted: accepted,
       });
       if (!consentResponse.ok) return fail(503, "CONSENT_RECORD_FAILED");
       const consent = await consentResponse.json();
@@ -188,7 +202,7 @@ export function createDiditSessionHandler({ getEnv, request }) {
           session.vendor_data !== vendorData || session.workflow_id !== workflowId ||
           (session.session_kind != null && session.session_kind !== "user") ||
           !["Not Started", "In Progress", "Awaiting User", "Resubmitted"].includes(session.status) ||
-          !isVerificationLink(session.url)) {
+          !isVerificationLink(session.url) || (nativeAndroid && !isSessionToken(session.session_token))) {
         return fail(502, "DIDIT_RESPONSE_INVALID");
       }
       // If the previous attempt is unfinished, never replace it with a new
@@ -211,7 +225,11 @@ export function createDiditSessionHandler({ getEnv, request }) {
       if (outcome !== "registered" && outcome !== "existing") return fail(503, "SESSION_REGISTRATION_FAILED");
       // The hosted URL contains an access token. Return it only to its authenticated
       // caller. Never log it, the API key, the full response or identity data.
-      return json({ session_id: session.session_id, url: session.url, status: session.status });
+      // Preserve the existing web response exactly. Only the authenticated
+      // Android start request receives the native SDK session credential.
+      return json(nativeAndroid
+        ? { session_id: session.session_id, session_token: session.session_token, status: session.status }
+        : { session_id: session.session_id, url: session.url, status: session.status });
     } catch {
       return fail(503, "SESSION_SERVICE_UNAVAILABLE");
     }

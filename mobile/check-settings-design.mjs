@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { adaptIdentityRequired, adaptIdentitySettings } from './compose-identity.mjs';
 const mobile = fileURLToPath(new URL('.', import.meta.url));
 const root = fileURLToPath(new URL('..', import.meta.url));
 const output = join(mobile, 'www');
@@ -28,7 +29,8 @@ for (const id of ['profileForm','notificationSettingsSection','passwordForm','ac
 for (const script of ['auth-guard','password-visibility','settings-page','settings-language','connect-settings','identity-required','identity-settings']) {
   assert.equal(html.split(`src="js/${script}.js"`).length, 2, script);
 }
-for (const script of ['auth-guard','password-visibility','settings-language','connect-settings','identity-settings']) assert.equal(read(output, `js/${script}.js`), read(root, `js/${script}.js`), script);
+for (const script of ['auth-guard','password-visibility','settings-language','connect-settings']) assert.equal(read(output, `js/${script}.js`), read(root, `js/${script}.js`), script);
+assert.equal(read(output, 'js/identity-settings.js'), adaptIdentitySettings(read(root, 'js/identity-settings.js')), 'Only reviewed Android identity adaptation allowed');
 // The earlier app-only settings-anchor and identity-return adaptations are preserved.
 const anchorAdaptation = `      const wasHidden = content.hidden;
       content.hidden = isLoading || isError;
@@ -44,7 +46,7 @@ const mobileReturn = 'return "detail.html?" + new URLSearchParams({ id, od: cont
 const webReturn = 'return "/nabidka/" + id + "?" + new URLSearchParams({ od: context.from, do: context.to, cas: context.time }).toString();';
 const identityScript = read(output, 'js/identity-required.js');
 assert.ok(identityScript.includes(mobileReturn));
-assert.equal(identityScript.replace(mobileReturn, webReturn), read(root, 'js/identity-required.js'));
+assert.equal(identityScript, adaptIdentityRequired(read(root, 'js/identity-required.js').replace(webReturn, mobileReturn)), 'Only the native guard and local booking return may differ');
 assert.ok(css.includes('.settings-content:not([hidden]):has('));
 assert.ok(css.includes('.settings-card:not([hidden])'));
 assert.ok(css.includes('.settings-card [hidden] { display: none !important;') || css.includes('.settings-card [hidden],'));
@@ -54,4 +56,5 @@ assert.ok(helper.includes('MutationObserver(syncView)'));
 assert.ok(helper.includes('hashchange'));
 assert.ok(helper.includes('verificationSessionId'));
 assert.ok(!/\.hidden\s*=|\.disabled\s*=|\.checked\s*=|\bfetch\s*\(|\.invoke\s*\(|history\.replaceState\s*\(/.test(helper.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')));
-console.log('PASS: isolated mobile settings style, unchanged original controls and provider scripts, anchored sections and retained hidden/cancellation recovery states');
+console.log('PASS: isolated mobile settings style, original controls, reviewed native identity adaptation, anchored sections and retained cancellation recovery states');
+await import('./check-didit-native.mjs');
