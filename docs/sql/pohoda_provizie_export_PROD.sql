@@ -1,3 +1,4 @@
+-- Requires deployed fee_payer schema; rental_total_czk is legacy field for total paid.
 -- RENTULO / POHODA / PROD: iba citaci SELECT (ziadny zapis, ziadna RPC).
 -- Spustat VYHRADNE v spravnom Supabase PROD projekte po kontrole project ref v Dashboarde.
 -- Pred prvym spustenim potvrdit dostupnost vsetkych pouzitych tabuliek a stlpcov v PROD.
@@ -27,6 +28,9 @@ WITH requested_month AS (
     r.reservation_number,
     r.status::text AS reservation_status,
     r.owner_id::text AS reservation_owner_id,
+    r.fee_payer,
+    r.renter_id::text AS reservation_renter_id,
+    r.renter_name AS reservation_renter_name,
     COALESCE(NULLIF(btrim(r.owner_name), ''), NULLIF(btrim(pr.full_name), ''), '') AS reservation_owner_name,
     CASE WHEN r.status::text = 'returned' AND r.gdpr_finalized_at IS NOT NULL
          THEN r.gdpr_finalized_at
@@ -69,6 +73,10 @@ WITH requested_month AS (
     p.platform_fee_amount AS commission_czk,
     p.reservation_owner_id AS owner_id,
     p.reservation_owner_name AS owner_name,
+    p.fee_payer,
+    p.reservation_renter_id AS renter_id,
+    p.reservation_renter_name AS renter_name,
+    p.payer_id::text AS payment_renter_id,
     p.owner_id::text AS parent_payment_owner_id,
     NULL::text AS extension_owner_id,
     p.stripe_payment_intent_id,
@@ -109,6 +117,10 @@ WITH requested_month AS (
     e.platform_fee_amount AS commission_czk,
     p.reservation_owner_id AS owner_id,
     p.reservation_owner_name AS owner_name,
+    e.fee_payer,
+    p.reservation_renter_id AS renter_id,
+    p.reservation_renter_name AS renter_name,
+    CASE WHEN e.renter_id = p.payer_id THEN p.payer_id::text ELSE NULL END AS payment_renter_id,
     p.owner_id::text AS parent_payment_owner_id,
     e.owner_id::text AS extension_owner_id,
     e.stripe_payment_intent_id,
@@ -142,6 +154,7 @@ SELECT
   x.refund_status, x.refund_amount_minor, x.payment_currency,
   x.rental_total_czk, x.owner_payout_czk, x.commission_czk,
   x.owner_id, x.owner_name, x.parent_payment_owner_id, x.extension_owner_id,
+  x.fee_payer, x.renter_id, x.renter_name, x.payment_renter_id,
   x.stripe_payment_intent_id, x.stripe_transfer_id, x.payment_id,
   x.settlement_currency, x.transfer_currency, x.stripe_fee_minor,
   x.stripe_transfer_minor, x.stripe_charge_balance_minor, x.stripe_charge_id,
