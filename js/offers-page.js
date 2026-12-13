@@ -2037,7 +2037,7 @@ return `<p class="request-note success">${offersTranslate("offers.note.pickedUp"
       }
 
       if (RentuloHandoverProtocol.canPrint(reservation, ownerCurrentUser?.id)) {
-        actions.push(`<button class="small-button light" type="button" data-offers-action="print-handover-protocol" data-reservation-id="${escapeHtml(reservationId)}">${escapeHtml(RentuloHandoverProtocol.label(window.getRentuloLanguage()))}</button>`);
+        actions.push(`<button class="small-button light" type="button" data-offers-action="print-handover-protocol" data-reservation-id="${escapeHtml(reservationId)}">${escapeHtml(RentuloHandoverProtocol.label(window.getRentuloLanguage(), reservation.status))}</button>`);
       }
 
       const extension = activeOwnerExtension(reservation);
