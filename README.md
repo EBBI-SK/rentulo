@@ -1,5 +1,13 @@
 # Rentulo
 
+## 13. 12. 2026 – Servisný poplatok nájomcu, protokoly a OP 1.1 – nasadené do PROD
+
+- **PROD:** [PR #249](https://github.com/EBBI-SK/rentulo/pull/249), merge `9930614f1bf5a67daea6c179796a2ef3a46bda61`, rentulo.com READY. SQL úspešne uložený a `send-reservation-email` nasadená do PROD. **SQL APPLIED / DO NOT RERUN.**
+- Nájomca pri nových rezerváciách platí servisný poplatok 10 %, najmenej 70 CZK za rezerváciu; majiteľ dostáva celú cenu prenájmu. Predĺženie dopláca iba rozdiel servisného poplatku. Historické rezervácie sa nemenia.
+- OP 1.1 s účinnosťou od 13. 12. 2026; Privacy 1.0 zostáva nezmenená. Existujúci používatelia prijímajú podmienky v okne po prihlásení, noví pri registrácii. Akceptácia je evidovaná v DB.
+- TEST `b8c9eac` READY; praktický prenájom R-000056 a akceptácia OP overené. PROD lokálne 1250/1250, po doplnení dátumu cielené 17/17; CI a oba Vercel checky úspešné. Žiadny prenos TEST údajov ani mobilnej aplikácie.
+- Praktické potvrdenie zobrazenia a prijatia OP na rentulo.com vykonajú existujúci používatelia v ČR. Nový reálny prenájom, výplata, doručenie e-mailov, import do ostrej POHODY a prípadné samostatné oznámenie zmeny e-mailom ešte nie sú potvrdené. Podrobnosti v HANDOVER a v `supabase/prod-release-20261213-renter-fee/README.md`.
+
 ## 7. 12. 2026 – Ručné overenie totožnosti: smerovanie na policy@rentulo.com
 
 - Aktuálne smerovanie upozornení: výhradne `policy@rentulo.com` (From, To, Reply-To). Technické alarmy zostávajú na `support@rentulo.com`. Staršie záznamy o doručení do support@ sú historické.
