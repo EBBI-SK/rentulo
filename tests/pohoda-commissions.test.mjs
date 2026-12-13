@@ -480,3 +480,13 @@ test('Prague date respects UTC boundary and DST for trusted returned timestamp',
     document_date: '2026-10-31', parent_transfer_at: '2026-11-01T01:00:00Z' })]),
     /nesuhlasi s dnom/);
 });
+
+ test('renter-paid fee uses renter as accounting partner and separates rental from payment', () => {
+  const renter = '33333333-3333-4333-8333-333333333333';
+  const input = sample({fee_payer:'renter', renter_id:renter, payment_renter_id:renter, renter_name:'Jan Novak', rental_total_czk:'270', commission_czk:'70', stripe_charge_balance_minor:'27000'});
+  const [entry] = convert([input]);
+  assert.equal(entry.partnerName, 'Jan Novak');
+  assert.equal(entry.rentalPrice, 200);
+  assert.equal(entry.amount, 270);
+  assert.throws(() => convert([{...input, payment_renter_id:''}]), /payment_renter_id/);
+});
