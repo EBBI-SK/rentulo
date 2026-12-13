@@ -1,4 +1,15 @@
-# Rentulo PROD – aktualizovaný SQL návrh (13. 12. 2026)
+# Rentulo PROD – záznam nasadenia (13. 12. 2026)
+
+**APPLIED / DO NOT RERUN.** Produkčný SQL balík bol úspešne vykonaný v projekte `tfvgxrdjrpicgtvovehl`. Tento stav má prednosť pred historickým návrhom nižšie.
+
+- PR #249, merge `9930614f1bf5a67daea6c179796a2ef3a46bda61`, rentulo.com READY.
+- Preflighty úspešné; skúšobné spustenie skončilo ROLLBACK a následná kontrola vrátila `true,true`. Fyzická záloha z 13. 12. 2026 02:51:38 UTC bola dostupná; nezahŕňa neskoršie zmeny ani Storage objekty.
+- Cielene nasadená `send-reservation-email` do PROD. Následne jednorazovo vykonaný schválený SQL podľa `95e4f21` s COMMIT, pri zachovaní kontrol projektu a funkcií. Výsledok v SQL Editore: `Success. No rows returned`. Potom zlúčený PR #249.
+- `02_release_PROD_REVIEW_ONLY.sql` zostáva nezmenený, zámerne blokovaný. **Nikdy neodstraňovať poistku ani nespúšťať znova.** Preflighty 01/03 zachovávame ako historické čítacie podklady pred nasadením; ich pôvodné očakávania už po nasadení nemusia platiť.
+- OP 1.1 účinné od 13. 12. 2026, Privacy 1.0 nezmenená. Praktické potvrdenie prijatia v PROD od existujúcich používateľov v ČR, prvé reálne platby a ďalšie prevádzkové dôkazy zostávajú otvorené. Samostatné čítacie overenie DB po COMMIT ešte nie je doložené.
+- Podrobnosti v koreňovom HANDOVER.md. Žiadne TEST účty, akceptácie, rezervácie, backfill ani mobilná aplikácia sa neprenášali.
+
+## Historický návrh pred nasadením – iba pre audit, nie návod na vykonanie
 
 **Návrh, nie povolenie nasadenia.** Nahrádza predchádzajúci review balík. SQL 02 nespúšťať: zámerná výnimka pred DDL a záverečný ROLLBACK zostávajú.
 
