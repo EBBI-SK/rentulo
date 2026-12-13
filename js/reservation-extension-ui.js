@@ -17,7 +17,7 @@
       deadline: "Zaplatit do", paymentBusy: "Ověřujeme předchozí pokus ve Stripe. Neplaťte znovu, dokud nebude stav potvrzen.",
       checkoutRetry: "Platební stránku se nepodařilo vytvořit. Zkuste doplatek znovu.",
       deadlineElapsed: "Lhůta pro doplatek uplynula nebo se již nedá otevřít nová platební stránka.",
-      priceInfo: "Cena dalších dní podle původní denní ceny; minimální provize je účtována za rezervaci jen jednou."
+      priceInfo: "Další dny podle původní denní ceny; poplatek za celý pronájem se přepočítá se započtením již účtovaných poplatků. Minimum jen jednou za rezervaci."
     },
     sk: {
       extend: "Predĺžiť prenájom",newReturn: "Nový dátum vrátenia",submit: "Požiadať o predĺženie",
@@ -33,7 +33,7 @@
       deadline: "Zaplatiť do",paymentBusy: "Overujeme predchádzajúci pokus v Stripe. Neplaťte znova, kým nebude stav potvrdený.",
       checkoutRetry: "Platobnú stránku sa nepodarilo vytvoriť. Skúste doplatok znova.",
       deadlineElapsed: "Lehota na doplatok uplynula alebo už nemožno vytvoriť novú platobnú stránku.",
-      priceInfo: "Cena ďalších dní podľa pôvodnej dennej ceny; minimálna provízia len raz za rezerváciu."
+      priceInfo: "Ďalšie dni podľa pôvodnej dennej ceny; poplatok za celý prenájom sa prepočíta so započítaním už účtovaných poplatkov. Minimum len raz za rezerváciu."
     },
     en: {
       extend: "Extend rental",newReturn: "New return date",submit: "Request extension",requested: "Extension request sent.",
@@ -47,7 +47,7 @@
       paymentBusy: "Stripe is verifying the previous attempt. Do not pay again until it is resolved.",
       checkoutRetry: "We could not create the payment page. Please try the additional payment again.",
       deadlineElapsed: "The payment deadline has passed or there is insufficient time for a new checkout.",
-      priceInfo: "Additional days use the agreed daily price; the minimum platform fee applies only once per reservation."
+      priceInfo: "Additional days use the agreed daily price; the fee on the entire rental is recalculated, crediting fees already charged. The minimum applies only once per reservation."
     },
     de: {
       extend: "Mietzeit verlängern",newReturn: "Neues Rückgabedatum",submit: "Verlängerung anfragen",requested: "Verlängerung angefragt.",
@@ -61,7 +61,7 @@
       paymentBusy: "Stripe prüft den vorherigen Versuch. Bitte noch nicht erneut bezahlen.",
       checkoutRetry: "Die Zahlungsseite konnte nicht erstellt werden. Bitte versuchen Sie es erneut.",
       deadlineElapsed: "Die Zahlungsfrist ist abgelaufen oder reicht für eine neue Zahlungsseite nicht aus.",
-      priceInfo: "Zusätzliche Tage zum vereinbarten Tagespreis; Mindestprovision nur einmal pro Reservierung."
+      priceInfo: "Zusätzliche Tage zum vereinbarten Tagespreis; die Gebühr für die gesamte Miete wird unter Anrechnung bereits berechneter Gebühren neu berechnet. Mindestgebühr nur einmal pro Reservierung."
     },
     pl: {
       extend: "Przedłuż wynajem",newReturn: "Nowa data zwrotu",submit: "Poproś o przedłużenie",requested: "Prośba o przedłużenie wysłana.",
@@ -75,7 +75,7 @@
       paymentBusy: "Stripe weryfikuje poprzednią próbę. Nie płać ponownie do czasu wyjaśnienia.",
       checkoutRetry: "Nie udało się utworzyć strony płatności. Spróbuj dopłacić ponownie.",
       deadlineElapsed: "Termin dopłaty upłynął lub pozostało zbyt mało czasu na nową płatność.",
-      priceInfo: "Kolejne dni według ustalonej stawki dziennej; minimalna prowizja tylko raz za rezerwację."
+      priceInfo: "Kolejne dni według uzgodnionej stawki dziennej; opłata od całego najmu jest przeliczana z uwzględnieniem już naliczonych opłat. Minimum tylko raz za rezerwację."
     }
   };
   function t(key) {

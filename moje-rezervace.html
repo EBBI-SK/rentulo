@@ -626,10 +626,11 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="reservationPaymentModalTitle"
-        aria-describedby="reservationPaymentModalDescription reservationPaymentModalNoShowWarning"
+        aria-describedby="reservationPaymentModalDescription reservationPaymentModalNoShowWarning reservationPaymentModalBreakdown"
       >
-        <h2 id="reservationPaymentModalTitle">Potvrdit testovací platbu?</h2>
+        <h2 id="reservationPaymentModalTitle">Pokračovat k platbě?</h2>
         <p id="reservationPaymentModalAmount" class="reservation-payment-amount" aria-live="polite"></p>
+        <p id="reservationPaymentModalBreakdown" hidden></p>
         <p id="reservationPaymentModalDescription">
           Po potvrzení budete přesměrováni na Stripe. Rezervace bude zaplacena až po potvrzení platby.
         </p>

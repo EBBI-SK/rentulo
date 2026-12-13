@@ -943,6 +943,7 @@ return (
     }
 
     let reservationPaymentModalAmount = null;
+    let reservationPaymentModalFeeParts = null;
     let reservationPaymentModalResolve = null;
     let reservationPaymentModalReturnFocus = null;
 
@@ -953,6 +954,7 @@ return (
         description: document.getElementById("reservationPaymentModalDescription"),
         noShowWarning: document.getElementById("reservationPaymentModalNoShowWarning"),
         amount: document.getElementById("reservationPaymentModalAmount"),
+        breakdown: document.getElementById("reservationPaymentModalBreakdown"),
         noShowTermsLink: document.getElementById("reservationPaymentModalTermsLink"),
         cancelButton: document.querySelector('[data-reservations-payment-modal-action="cancel"]'),
         confirmButton: document.querySelector('[data-reservations-payment-modal-action="confirm"]')
@@ -965,20 +967,29 @@ return (
       if (elements.title) {
         elements.title.textContent = reservationsTranslate(
           "reservations.paymentModal.title",
-          "Potvrdit testovac\u00ed platbu?"
+          "Pokračovat k platbě?"
         );
       }
 
       if (elements.description) {
         elements.description.textContent = reservationsTranslate(
           "reservations.paymentModal.description",
-          "Jde o testovac\u00ed platbu. Po potvrzen\u00ed bude rezervace ozna\u010dena jako zaplacen\u00e1."
+          "Přejdete na zabezpečenou platbu Stripe. Rezervace bude zaplacena až po potvrzení platby."
         );
       }
 
       if (elements.amount) {
         elements.amount.textContent = reservationPaymentModalAmount === null ? "" :
           formatReservationsMoney(reservationPaymentModalAmount);
+      }
+
+      if (elements.breakdown) {
+        const parts = reservationPaymentModalFeeParts;
+        elements.breakdown.hidden = !parts;
+        elements.breakdown.textContent = parts
+          ? reservationsTranslate("detail.rentalSubtotal", "Cena pronájmu") + ": " + formatReservationsMoney(parts.rental) +
+            " · " + reservationsTranslate("detail.serviceFee", "Servisní poplatek Rentulo") + ": " + formatReservationsMoney(parts.fee)
+          : "";
       }
 
       if (elements.noShowWarning) {
@@ -1048,8 +1059,17 @@ return (
       }
     }
 
-    function openReservationPaymentModal(amount) {
+    function getReservationPaymentFeeParts(reservation, amount) {
+      if (!reservation || reservation.feePayer !== "renter") return null;
+      const rental = reservation.ownerPayout;
+      const fee = reservation.platformFeeAmount;
+      if (![amount, rental, fee].every(Number.isSafeInteger) || rental <= 0 || fee <= 0 || rental + fee !== amount) return null;
+      return { rental, fee };
+    }
+
+    function openReservationPaymentModal(amount, reservation) {
       reservationPaymentModalAmount = amount;
+      reservationPaymentModalFeeParts = getReservationPaymentFeeParts(reservation, amount);
       const elements = getReservationPaymentModalElements();
 
       if (!elements.overlay) {
@@ -1302,7 +1322,7 @@ return (
         showReservationsNotice(reservationsTranslate("reservations.error.notFound", "Rezervace nebyla nalezena."), "error");
         return;
       }
-      const confirmPayment = await openReservationPaymentModal(getSafeReservationTotalPrice(reservationToPay));
+      const confirmPayment = await openReservationPaymentModal(getSafeReservationTotalPrice(reservationToPay), reservationToPay);
 
       if (!confirmPayment) {
         return;

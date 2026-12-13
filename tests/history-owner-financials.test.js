@@ -272,3 +272,23 @@ test("new SQL reader is TEST-guarded, owner-only and read-only", () => {
   assert.doesNotMatch(client, /\.from\(["']payments["']\)/);
   assert.doesNotMatch(client, /\.from\(["']stripe_card_disputes["']\)/);
 });
+
+test("renter-paid reservation history displays rental and fee separately without reducing the owner's rental", async () => {
+  const r = {...reservation, fee_payer:"renter", total_price:270, platform_fee_amount:70, owner_payout:200};
+  const e = {...extension, amount_total:100, platform_fee_amount:0, owner_payout:100};
+  const p = {...evidence, original_amount_total:270, original_platform_fee_amount:70, original_owner_payout:200};
+  const app = harness({reservations:[r],extensions:[e],financeRows:[p]});
+  assert.equal(await app.render(),true);
+  const html = app.offerList.innerHTML;
+  assert.match(html,/Původní pronájem<\/span><strong>200 Kč/);
+  assert.match(html,/Prodloužení<\/span><strong>\+100 Kč/);
+  assert.match(html,/Servisní poplatek Rentulo<\/span><strong>\+70 Kč/);
+  assert.match(html,/Celkem zaplaceno<\/span><strong>370 Kč/);
+  assert.match(html,/Celkem k výplatě<\/span><strong>300 Kč/);
+  assert.doesNotMatch(html,/Provize Rentulo/);
+  const renter = harness({userId:"renter-id",reservations:[r],extensions:[e],financeRows:[]});
+  assert.equal(await renter.render(),true);
+  assert.match(renter.rentalList.innerHTML,/Cena pronájmu<\/span><strong>300 Kč/);
+  assert.match(renter.rentalList.innerHTML,/Servisní poplatek Rentulo<\/span><strong>70 Kč/);
+  assert.match(renter.rentalList.innerHTML,/Celková platba<\/span><strong>370 Kč/);
+});

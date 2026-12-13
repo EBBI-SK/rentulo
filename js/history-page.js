@@ -57,7 +57,19 @@ function historyPriceBreakdown(reservation) {
   const extensionsTotal = paidExtensions.reduce(function (sum, extension) {
     return sum + Number(extension.amount_total);
   }, 0);
-  return { original, paidExtensions, total: original + extensionsTotal };
+  const breakdown = { original, paidExtensions, total: original + extensionsTotal };
+  if (reservation.fee_payer === "renter") {
+    const parts = [{ amount_total: original, owner_payout: reservation.owner_payout, platform_fee_amount: reservation.platform_fee_amount }, ...paidExtensions];
+    const amounts = parts.map(part => [part.amount_total, part.owner_payout, part.platform_fee_amount].map(historyWholeCzk));
+    if (amounts.every(([total, rental, fee]) => total !== null && rental !== null && fee !== null && rental + fee === total)) {
+      const rental = amounts.reduce((sum, part) => sum + part[1], 0);
+      const fee = amounts.reduce((sum, part) => sum + part[2], 0);
+      if ([rental, fee, breakdown.total].every(Number.isSafeInteger) && rental + fee === breakdown.total) {
+        breakdown.renterPaid = { rental, fee, originalRental: amounts[0][1] };
+      }
+    }
+  }
+  return breakdown;
 }
 
 function historyAttachPaidExtensions(reservations, extensions) {
@@ -216,12 +228,13 @@ function historyRenderOwnerFinance(reservation, role, finance) {
     <section class="history-owner-finance">
       <h3>${heading}</h3>
       <div class="history-detail-grid">
-        ${line(historyT("history.finance.original", "Původní pronájem"), finance.original)}
+        ${line(historyT("history.finance.original", "Původní pronájem"), reservation.fee_payer === "renter" ? finance.originalPayout : finance.original)}
         ${finance.extensionTotal > 0
-          ? line(historyT("history.finance.extension", "Prodloužení"), finance.extensionTotal, "", "+")
+          ? line(historyT("history.finance.extension", "Prodloužení"), reservation.fee_payer === "renter" ? finance.payout - finance.originalPayout : finance.extensionTotal, "", "+")
           : ""}
+        ${reservation.fee_payer === "renter" ? line(historyT("history.finance.serviceFee", "Servisní poplatek Rentulo"), finance.commission, "", "+") : ""}
         ${line(historyT("history.finance.paidTotal", "Celkem zaplaceno"), finance.total, "history-finance-total")}
-        ${line(historyT("history.finance.commission", "Provize Rentulo"), -finance.commission)}
+        ${reservation.fee_payer === "renter" ? "" : line(historyT("history.finance.commission", "Provize Rentulo"), -finance.commission)}
         ${line(historyT("history.finance.totalPayout", "Celkem k výplatě"), finance.payout, "history-finance-total")}
       </div>
       <div class="history-owner-transfer-states">${transferMarkup}</div>
@@ -543,7 +556,17 @@ function historyRenderDetail(reservation, role) {
     <div class="history-detail" id="history-detail-${escapeHtml(reservationId)}-${escapeHtml(role)}">
       <div class="history-detail-grid">
         <div><span>${escapeHtml(historyT("history.detail.term", "Termín"))}</span><strong>${escapeHtml(historyFormatDate(startDate))} – ${escapeHtml(historyFormatDate(endDate))}</strong></div>
-        ${!ownerFinance ? `
+        ${!ownerFinance ? (price.renterPaid ? `
+          ${price.paidExtensions.length ? `
+            <div><span>${escapeHtml(historyT("history.finance.original", "Původní pronájem"))}</span><strong>${escapeHtml(historyFormatMoney(price.renterPaid.originalRental))}</strong></div>
+            ${price.paidExtensions.map(function (extension) {
+              return `<div><span>${escapeHtml(historyT("history.price.extensionUntil", "Zaplacené prodloužení do"))} ${escapeHtml(historyFormatDate(extension.new_end_date))}</span><strong>+ ${escapeHtml(historyFormatMoney(extension.owner_payout))}</strong></div>`;
+            }).join("")}
+          ` : ""}
+          <div><span>${escapeHtml(historyT("history.finance.rental", "Cena pronájmu"))}</span><strong>${escapeHtml(historyFormatMoney(price.renterPaid.rental))}</strong></div>
+          <div><span>${escapeHtml(historyT("history.finance.serviceFee", "Servisní poplatek Rentulo"))}</span><strong>${escapeHtml(historyFormatMoney(price.renterPaid.fee))}</strong></div>
+          <div><span>${escapeHtml(historyT("history.finance.payable", "Celková platba"))}</span><strong>${escapeHtml(historyFormatMoney(price.total))}</strong></div>
+        ` : `
           ${price.paidExtensions.length ? `
             <div><span>${escapeHtml(historyT("history.price.original", "Původní cena"))}</span><strong>${escapeHtml(historyFormatMoney(price.original))}</strong></div>
             ${price.paidExtensions.map(function (extension) {
@@ -551,7 +574,7 @@ function historyRenderDetail(reservation, role) {
             }).join("")}
           ` : ""}
           <div><span>${escapeHtml(historyT("history.detail.total", "Celková cena"))}</span><strong>${escapeHtml(historyFormatMoney(price.total))}</strong></div>
-        ` : ""}
+        `) : ""}
         <div><span>${escapeHtml(counterpart.label)}</span><strong>${escapeHtml(counterpart.name)}</strong></div>
         ${reservation.reservation_number ? `<div><span>${escapeHtml(historyT("reference.reservation", "Číslo rezervace"))}</span><strong>${escapeHtml(reservation.reservation_number)}</strong></div>` : ""}
         ${reservation.offer_number ? `<div><span>${escapeHtml(historyT("reference.offer", "Číslo nabídky"))}</span><strong>${escapeHtml(reservation.offer_number)}</strong></div>` : ""}
@@ -588,7 +611,7 @@ function historyRenderRow(reservation, role) {
           </div>
         </div>
         <div class="simple-reservation-date">${escapeHtml(historyFormatDate(startDate))} – ${escapeHtml(historyFormatDate(endDate))}</div>
-        <div class="simple-reservation-price">${escapeHtml(historyFormatMoney(price.total))}</div>
+        <div class="simple-reservation-price">${escapeHtml(historyFormatMoney(role === "owner" && price.renterPaid ? price.renterPaid.rental : price.total))}</div>
         <div class="simple-reservation-status status-${escapeHtml(normalizedStatus)}">${escapeHtml(status)}</div>
         <button type="button" class="history-detail-button" data-history-toggle="${escapeHtml(reservationId)}" data-history-role="${escapeHtml(role)}">${escapeHtml(historyT("history.detail.show", "Detail rezervace"))}</button>
       </div>

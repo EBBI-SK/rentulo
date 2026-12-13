@@ -67,10 +67,10 @@ test("renter sees concise no-show warning, exact amount and linked full terms be
   const page = read("js/reservations-page.js");
   assert.match(html, /id="reservationPaymentModalNoShowWarning"[^>]*data-i18n="reservations\.paymentModal\.noShowWarningShort"/);
   assert.match(html, /id="reservationPaymentModalAmount"/);
-  assert.match(html, /aria-describedby="reservationPaymentModalDescription reservationPaymentModalNoShowWarning"/);
+  assert.match(html, /aria-describedby="reservationPaymentModalDescription reservationPaymentModalNoShowWarning reservationPaymentModalBreakdown"/);
   assert.match(html, /href="obchodni-podminky\.html#nevyzvednuti"/);
   assert.match(page, /"reservations.paymentModal.noShowWarningShort"/);
-  assert.match(page, /openReservationPaymentModal\(getSafeReservationTotalPrice\(reservationToPay\)\)/);
+  assert.match(page, /openReservationPaymentModal\(getSafeReservationTotalPrice\(reservationToPay\), reservationToPay\)/);
   assert.ok(page.indexOf('openReservationPaymentModal(getSafeReservationTotalPrice') < page.indexOf('"create-checkout-session"'));
   for (const lang of languages) {
     const warning = t("reservations.paymentModal.noShowWarningShort", lang);
