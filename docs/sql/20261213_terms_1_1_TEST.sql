@@ -29,7 +29,7 @@ BEGIN
     SELECT 1 FROM pg_proc p
     WHERE p.oid = 'public.gdpr_capture_signup_terms()'::regprocedure
       AND p.prosecdef
-      AND md5(btrim(p.prosrc, E'\n\r ')) = 'bbdf7dea436b31e66198d142f1894ca5'
+      AND md5(btrim(replace(p.prosrc, chr(13) || chr(10), chr(10)), E'\n\r ')) = 'bbdf7dea436b31e66198d142f1894ca5'
   ) THEN
     RAISE EXCEPTION 'Unexpected existing signup contract; inspect before continuing';
   END IF;
