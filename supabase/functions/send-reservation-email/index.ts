@@ -607,6 +607,26 @@ function formatCurrencyMinor(value: number, language: SupportedLanguage): string
   }).format(value / 100);
 }
 
+// Use only immutable stored amounts; the fee payer can be distinguished from
+// the existing rental base without requiring a new column during deployment.
+function renderRentalAmounts(language: SupportedLanguage, isOwner: boolean,
+  base: number, total: number, fee: number, payout: number): string {
+  if (![base, total, fee, payout].every(v => Number.isSafeInteger(v) && v >= 0) ||
+      base <= 0 || total !== fee + payout) return "";
+  const renterPays = total === base + fee && payout === base;
+  if (!renterPays && total !== base) return "";
+  const labels = {
+    cs: ["Cena pronájmu", "Servisní poplatek Rentulo", "Celkem", "Výplata pronajímateli"],
+    sk: ["Cena prenájmu", "Servisný poplatok Rentulo", "Celkom", "Výplata prenajímateľovi"],
+    en: ["Rental price", "Rentulo service fee", "Total", "Owner payout"],
+    de: ["Mietpreis", "Rentulo-Servicegebühr", "Gesamt", "Auszahlung an den Vermieter"],
+    pl: ["Cena najmu", "Opłata serwisowa Rentulo", "Razem", "Wypłata dla wynajmującego"],
+  }[language];
+  const row = (label: string, value: number) => `<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(formatCurrencyMinor(value * 100, language))}</p>`;
+  if (isOwner) return row(labels[3], payout);
+  return renterPays ? row(labels[0], base) + row(labels[1], fee) + row(labels[2], total) : row(labels[2], total);
+}
+
 function escapeHtml(value: unknown): string {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -825,7 +845,7 @@ denoRuntime.serve(async (req) => {
 
   const { data: reservation, error: reservationError } = await admin
     .from("reservations")
-    .select("id, offer_id, owner_id, renter_id, offer_name, start_date, end_date, pickup_time, status, reservation_number, expires_at")
+    .select("id, offer_id, owner_id, renter_id, offer_name, start_date, end_date, pickup_time, status, reservation_number, expires_at, days, price_per_day, total_price, platform_fee_amount, owner_payout")
     .eq("id", reservationId)
     .single();
 
@@ -865,13 +885,13 @@ denoRuntime.serve(async (req) => {
     id: string; reservation_id: string; owner_id: string; renter_id: string;
     status: string; previous_end_date: string; new_end_date: string;
     approval_deadline_at: string; payment_deadline_at: string | null;
-    amount_total: number; currency: string; paid_at: string | null;
+    amount_total: number; additional_days: number; price_per_day: number; platform_fee_amount: number; owner_payout: number; currency: string; paid_at: string | null;
     stripe_payment_intent_id: string | null; stripe_charge_id: string | null;
   } | null = null;
   if (isExtensionEvent) {
     const { data: extension, error: extensionError } = await admin
       .from("reservation_extensions")
-      .select("id, reservation_id, owner_id, renter_id, status, previous_end_date, new_end_date, approval_deadline_at, payment_deadline_at, amount_total, currency, paid_at, stripe_payment_intent_id, stripe_charge_id")
+      .select("id, reservation_id, owner_id, renter_id, status, previous_end_date, new_end_date, approval_deadline_at, payment_deadline_at, amount_total, additional_days, price_per_day, platform_fee_amount, owner_payout, currency, paid_at, stripe_payment_intent_id, stripe_charge_id")
       .eq("id", claimedExtensionId)
       .eq("reservation_id", reservation.id)
       .maybeSingle();
@@ -1172,7 +1192,10 @@ denoRuntime.serve(async (req) => {
         extraHtml = `<p><strong>${escapeHtml(returnLabel)}:</strong> ${escapeHtml(formatReservationDate(returnDate, language))}</p>`;
         if (isApproved || isConfirmed) {
           const amount = formatCurrencyMinor(extensionRequest.amount_total * 100, language);
-          extraHtml += `<p><strong>${escapeHtml(labels.amount)}:</strong> ${escapeHtml(amount)}</p>`;
+          const amounts = renderRentalAmounts(language, recipientIsOwner,
+            extensionRequest.additional_days * extensionRequest.price_per_day,
+            extensionRequest.amount_total, extensionRequest.platform_fee_amount, extensionRequest.owner_payout);
+          extraHtml += amounts || `<p><strong>${escapeHtml(labels.amount)}:</strong> ${escapeHtml(amount)}</p>`;
         }
         if (isApproved && extensionRequest.payment_deadline_at) {
           const deadline = new Intl.DateTimeFormat(dateLocales[language], {
@@ -1183,6 +1206,11 @@ denoRuntime.serve(async (req) => {
         if (isConfirmed && recipientIsOwner) {
           [subject, intro] = extensionPaidOwnerIntros[language];
         }
+      }
+      if (event === "new_request" || event === "approved" || event === "paid") {
+        extraHtml += renderRentalAmounts(language, recipientIsOwner,
+          reservation.days * reservation.price_per_day, reservation.total_price,
+          reservation.platform_fee_amount, reservation.owner_payout);
       }
       if (event.startsWith("expiry_reminder_") && reservation.expires_at) {
         const deadline = new Intl.DateTimeFormat(dateLocales[language], {

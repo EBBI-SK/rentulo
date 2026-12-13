@@ -22,7 +22,7 @@ async function runEmail({
   recipientId = ownerId, outboxLinked = true, existingEmail = 'none',
   claimed = true, isServiceRole = true, parentStatus = 'picked_up',
   event = 'extension_approved', paidAtPresent = true, paymentIntentPresent = true,
-  chargePresent = true,
+  chargePresent = true, financialSnapshot = {},
 } = {}) {
   let handler;
   const calls = [];
@@ -42,7 +42,7 @@ async function runEmail({
     amount_total: 750, currency: 'czk', approval_deadline_at: deadline,
     payment_deadline_at: deadline, paid_at: paidAtPresent ? new Date().toISOString() : null,
     stripe_payment_intent_id: paymentIntentPresent ? 'pi_valid123' : null,
-    stripe_charge_id: chargePresent ? 'ch_valid123' : null };
+    stripe_charge_id: chargePresent ? 'ch_valid123' : null, ...financialSnapshot };
   const legacyEmail = { id: 'email-log-existing', status: existingEmail,
     created_at: '2026-01-01T00:00:00Z' };
 
@@ -296,4 +296,34 @@ test('extension outcomes deduplicate per extension, event and recipient', async 
   assert.equal(duplicate.sentEmails.length, 0);
   assert.ok(duplicate.calls.some(c => c.table === 'reservation_email_deliveries' &&
     c.filters.some(([key, val]) => key === 'extension_id' && val === firstExtensionId)));
+});
+
+for (const [language, feeLabel, payoutLabel] of [
+  ['cs', 'Servisní poplatek Rentulo', 'Výplata pronajímateli'],
+  ['sk', 'Servisný poplatok Rentulo', 'Výplata prenajímateľovi'],
+  ['en', 'Rentulo service fee', 'Owner payout'],
+  ['de', 'Rentulo-Servicegebühr', 'Auszahlung an den Vermieter'],
+  ['pl', 'Opłata serwisowa Rentulo', 'Wypłata dla wynajmującego'],
+]) {
+  test(`renter-paid extension email separates stored amounts (${language})`, async () => {
+    const financialSnapshot = { additional_days: 3, price_per_day: 100, amount_total: 310,
+      platform_fee_amount: 10, owner_payout: 300 };
+    const renter = await runEmail({ language, event: 'extension_approved', recipientId: renterId, financialSnapshot });
+    const renterHtml = JSON.parse(renter.sentEmails[0].body).html;
+    assert.ok(renterHtml.includes(feeLabel));
+    for (const amount of [300, 10, 310]) assert.match(renterHtml, new RegExp(`${amount}[,.]00`));
+    const owner = await runEmail({ language, event: 'extension_paid', currentStatus: 'paid', recipientId: ownerId, financialSnapshot });
+    const ownerHtml = JSON.parse(owner.sentEmails[0].body).html;
+    assert.ok(ownerHtml.includes(payoutLabel));
+    assert.match(ownerHtml, /300[,.]00/);
+    assert.doesNotMatch(ownerHtml, /310[,.]00/);
+  });
+}
+test('legacy extension email does not add owner-paid fee to renter total', async () => {
+  const financialSnapshot = { additional_days: 3, price_per_day: 100, amount_total: 300,
+    platform_fee_amount: 10, owner_payout: 290 };
+  const renter = await runEmail({ event: 'extension_approved', recipientId: renterId, financialSnapshot });
+  const html = JSON.parse(renter.sentEmails[0].body).html;
+  assert.match(html, /300[,.]00/);
+  assert.doesNotMatch(html, /310[,.]00|Servisní poplatek Rentulo/);
 });
