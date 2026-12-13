@@ -446,6 +446,9 @@ export function createPohodaXml(rows, month) {
     const detail = r.sourceType === 'extension'
       ? `predĺženie rezervácie ${r.reservation}`
       : `rezervácia ${r.reservation}`;
+    // Retain the original commission wording for historical owner-paid records.
+    const headerText = r.feePayer === 'renter' ? 'Servisný poplatok Rentulo' : 'Provízia Rentulo';
+    const itemText = r.feePayer === 'renter' ? 'Servisný poplatok Rentulo' : 'Sprostredkovateľská provízia Rentulo';
     return `  <dat:dataPackItem id="${escapeXml(r.documentNumber)}" version="2.0">
     <inv:invoice version="2.0">
       <inv:invoiceHeader>
@@ -455,13 +458,13 @@ export function createPohodaXml(rows, month) {
         <inv:dateAccounting>${r.documentDate}</inv:dateAccounting>
         <inv:dateDue>${r.documentDate}</inv:dateDue>
         <inv:accounting><typ:ids>${escapeXml(POHODA_ACCOUNTING_SHORTCUT)}</typ:ids></inv:accounting>
-        <inv:text>${escapeXml(`Provízia Rentulo – ${detail}`)}</inv:text>
+        <inv:text>${escapeXml(`${headerText} – ${detail}`)}</inv:text>
         <inv:partnerIdentity><typ:address><typ:name>${escapeXml(r.partnerName ?? r.ownerName)}</typ:name></typ:address></inv:partnerIdentity>
         <inv:intNote>${escapeXml(`Rezervacia ${r.reservation}; typ ${r.sourceType}; zdroj ${r.sourceId}; Stripe payment ${r.intent}; Stripe charge ${r.stripeChargeId}; Stripe transfer ${r.transfer || 'bez transferu (nulova vyplata)'}; povodny payment_id ${r.paymentId}; ECB ${r.fxPublicationDate} 1 EUR = ${r.fxRate} CZK. Uhradu a dalsie Stripe kontroly vykona uctovnicka.`)}</inv:intNote>
       </inv:invoiceHeader>
       <inv:invoiceDetail>
         <inv:invoiceItem>
-          <inv:text>${escapeXml(`Sprostredkovateľská provízia Rentulo – ${detail}`)}</inv:text>
+          <inv:text>${escapeXml(`${itemText} – ${detail}`)}</inv:text>
           <inv:quantity>1</inv:quantity>
           <inv:payVAT>false</inv:payVAT>
           <inv:rateVAT>none</inv:rateVAT>
