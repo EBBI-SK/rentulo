@@ -14,15 +14,17 @@ function dictionary() {
   return context.window.rentuloTranslate;
 }
 
-test("legal V1.0 effective date and neutral presentation are consistent in all languages", () => {
+test("archived V1.0 effective date and current privacy wording are preserved in all languages", () => {
   const t = dictionary();
   const s = read("js/i18n.js");
   const date = {cs: "2. 12. 2026", sk: "2. 12. 2026", en: "2 December 2026", de: "2. Dezember 2026", pl: "2 grudnia 2026"};
+  const archived = JSON.parse(read("docs/legal/terms-1.0.json"));
+  assert.equal(archived.effective_from, "2026-12-02");
   const keys = ["terms.warning", "privacy.warning", "terms.section15.item3", "privacy.s13p2", "registration.termsVersionNote"];
   for (const k of keys) {
     assert.equal((s.match(new RegExp('"' + k.replace(/\./g, "\\.") + '":', "g")) || []).length, 5, k);
     for (const l of locales) {
-      const str = t(k, l);
+      const str = k.startsWith("terms.") ? archived.translations[l][k] : t(k, l);
       assert.match(str, /1\.0/, `${l}:${k}:version`);
       assert.ok(str.includes(date[l]), `${l}:${k}:date`);
       assert.doesNotMatch(str, /testovac|testovacia|testbetrieb|testing|test version|wersja testowa|future effective date|before public/i, `${l}:${k}`);
@@ -65,11 +67,11 @@ test("legal booking deadlines correspond to existing server policy in all langua
   assert.match(policy, /interval '30 minutes'/);
 });
 
-test("TEST-only server migration aligns signup legal version without rewriting old records", () => {
+test("historical TEST-only server migration remains unchanged without rewriting old records", () => {
   const frontend = read("js/registration-page.js");
   const sql = read("supabase/migrations/20261105150000_bod12_legal_version_v1_TEST.sql");
   const production = read("supabase/prod-release-20261024/migrations/20261020170000_bod02_v1_compliance_registry_PROD.sql");
-  assert.match(frontend, /terms_version:\s*"1\.0"/);
+  assert.match(frontend, /terms_version:\s*"1\.1"/);
   assert.match(frontend, /privacy_notice_version:\s*"1\.0"/);
   assert.doesNotMatch(frontend, /1\.0-test-2026-10-20/);
   assert.match(sql, /^BEGIN;\s*$/m);

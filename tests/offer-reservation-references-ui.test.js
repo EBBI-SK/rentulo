@@ -155,7 +155,7 @@ test("public offer detail displays only existing public offer reference", () => 
 test("all reservation notification emails include both safely escaped references", () => {
   // Preserve the original SELECT for every reservation email. Only verified
   // platform-review invitations perform a separate timestamp read.
-  assert.match(email, /\.select\("id, offer_id, owner_id, renter_id, offer_name, start_date, end_date, pickup_time, status, reservation_number, expires_at"\)/);
+  assert.match(email, /\.select\("id, offer_id, owner_id, renter_id, offer_name, start_date, end_date, pickup_time, status, reservation_number, expires_at, days, price_per_day, total_price, platform_fee_amount, owner_payout"\)/);
   assert.match(email, /const \{ data: verifiedReturn, error: verifiedReturnError \} = await admin/);
   assert.match(email, /\.select\("status, gdpr_finalized_at"\)/);
   assert.match(email, /\.from\("offers"\)\s*\.select\("offer_number"\)\s*\.eq\("id", reservation\.offer_id\)\s*\.single\(\)/);

@@ -317,6 +317,19 @@ export function prepareCommissions(rawRows, {
         (source.kind === 'original' && !absent(row.extension_owner_id))) {
       throw new Error(`${reservation}: nesuhlasi vlastnik rezervacie a financneho zaznamu.`);
     }
+    const feePayer = row.fee_payer === undefined ? 'owner' : required(row, 'fee_payer', reservation);
+    if (!['owner', 'renter'].includes(feePayer)) throw new Error(`${reservation}: neplatny platitel poplatku.`);
+    let partnerName = ownerName, partnerId = ownerId;
+    if (feePayer === 'renter') {
+      partnerName = required(row, 'renter_name', reservation);
+      partnerId = required(row, 'renter_id', reservation);
+      if (['Nájemce', 'Nájomca'].includes(partnerName) ||
+          partnerId.toLowerCase() !== required(row, 'payment_renter_id', reservation).toLowerCase() ||
+          partnerId.toLowerCase() === ownerId.toLowerCase()) {
+        throw new Error(`${reservation}: nesuhlasi identifikacia najomcu.`);
+      }
+    }
+    const rentalPrice = feePayer === 'renter' ? ownerPayout : amount;
     const paymentId = required(row, 'payment_id', reservation);
     if (!/^[0-9a-f-]{36}$/i.test(paymentId)) {
       throw new Error(`${reservation}: nespravny original payment UUID.`);
@@ -403,7 +416,7 @@ export function prepareCommissions(rawRows, {
       sourceType: source.kind, sourceId: source.id,
       reservation, documentDate, returnConfirmedAt,
       documentNumber: commission > 0 ? source.documentNumber : '',
-      documentBasis: basis, ownerName, ownerId,
+      documentBasis: basis, ownerName, ownerId, feePayer, partnerName, partnerId, rentalPrice,
       amount, ownerPayout, commission, fxRate, fxPublicationDate,
       commissionEur: ecb ? commissionEur(commission, fxRate) : '',
       paymentId, intent, transfer: transferId, stripeChargeId,
@@ -443,7 +456,7 @@ export function createPohodaXml(rows, month) {
         <inv:dateDue>${r.documentDate}</inv:dateDue>
         <inv:accounting><typ:ids>${escapeXml(POHODA_ACCOUNTING_SHORTCUT)}</typ:ids></inv:accounting>
         <inv:text>${escapeXml(`Provízia Rentulo – ${detail}`)}</inv:text>
-        <inv:partnerIdentity><typ:address><typ:name>${escapeXml(r.ownerName)}</typ:name></typ:address></inv:partnerIdentity>
+        <inv:partnerIdentity><typ:address><typ:name>${escapeXml(r.partnerName ?? r.ownerName)}</typ:name></typ:address></inv:partnerIdentity>
         <inv:intNote>${escapeXml(`Rezervacia ${r.reservation}; typ ${r.sourceType}; zdroj ${r.sourceId}; Stripe payment ${r.intent}; Stripe charge ${r.stripeChargeId}; Stripe transfer ${r.transfer || 'bez transferu (nulova vyplata)'}; povodny payment_id ${r.paymentId}; ECB ${r.fxPublicationDate} 1 EUR = ${r.fxRate} CZK. Uhradu a dalsie Stripe kontroly vykona uctovnicka.`)}</inv:intNote>
       </inv:invoiceHeader>
       <inv:invoiceDetail>
@@ -487,12 +500,12 @@ export function createReconciliationCsv(rows) {
     'stripe_transfer_minor_jednotky', 'stripe_charge_balance_minor_jednotky',
     'refund_overenie', 'manualna_kontrola_predlzenia',
     'pocet_kartovych_sporov', 'pocet_internych_vysporiadani',
-    'predkontacia', 'MD', 'D',
+    'predkontacia', 'MD', 'D', 'platitel_poplatku', 'uctovny_partner', 'uctovny_partner_uuid', 'celkova_platba_czk',
   ];
   const body = rows.map((r) => [
     r.documentNumber, r.commission > 0 ? 'ANO' : 'NIE', r.sourceType, r.sourceId,
     r.reservation, r.documentDate, r.documentBasis, r.returnConfirmedAt, r.ownerName, r.ownerId,
-    r.amount, r.ownerPayout, r.commission, r.fxRate, r.fxPublicationDate, r.commissionEur,
+    r.rentalPrice, r.ownerPayout, r.commission, r.fxRate, r.fxPublicationDate, r.commissionEur,
     r.intent, r.stripeChargeId, r.transfer, r.paymentId,
     r.stripeFeeMinor, r.stripeFeeStatus,
     r.settlementCurrency, r.transferCurrency, r.stripeTransferMinor,
@@ -501,6 +514,7 @@ export function createReconciliationCsv(rows) {
     r.commission > 0 ? POHODA_ACCOUNTING_SHORTCUT : '',
     r.commission > 0 ? POHODA_ACCOUNT_DEBIT : '',
     r.commission > 0 ? POHODA_ACCOUNT_CREDIT : '',
+    r.feePayer, r.partnerName, r.partnerId, r.amount,
   ].map(protectCsvText).join(';'));
   return '\uFEFF' + names.join(';') + '\r\n' + body.join('\r\n') + (body.length ? '\r\n' : '');
 }

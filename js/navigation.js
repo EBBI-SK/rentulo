@@ -1632,6 +1632,22 @@ function navCloneReservationsResult(result) {
   };
 }
 
+// The legacy safe RPC may not expose fee_payer. Its saved amounts and rental days
+// distinguish the two models unambiguously when the fee is positive.
+function navReservationFeeSnapshot(row) {
+  if (!row || row.fee_payer != null) return row;
+  const fields = [row.days, row.price_per_day, row.total_price, row.platform_fee_amount, row.owner_payout];
+  if (fields.some(value => value == null || value === "")) return row;
+  const [days, daily, total, fee, payout] = fields.map(Number);
+  if (![days, daily, total, fee, payout].every(Number.isSafeInteger) ||
+      days <= 0 || daily <= 0 || fee <= 0 || payout < 0 ||
+      !Number.isSafeInteger(days * daily) || payout + fee !== total) return row;
+  const rental = days * daily;
+  if (payout === rental && total === rental + fee) return { ...row, fee_payer: "renter" };
+  if (total === rental) return { ...row, fee_payer: "owner" };
+  return row;
+}
+
 function navGetReservationsData() {
   const currentUser = navGetCurrentUser();
   const supabaseClient = navGetSupabaseClient();
@@ -1682,7 +1698,7 @@ function navGetReservationsData() {
       }
 
       return {
-        data: Array.isArray(safeResult.data) ? safeResult.data : [],
+        data: Array.isArray(safeResult.data) ? safeResult.data.map(navReservationFeeSnapshot) : [],
         error: safeResult.error || null
       };
     } catch (error) {
