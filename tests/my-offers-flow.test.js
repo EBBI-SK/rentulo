@@ -218,9 +218,9 @@ test("My offers shows minimum fee text only when the 70 CZK floor increases the 
   const start = page.indexOf("function renderRequestDetailContent(");
   const end = page.indexOf("function renderOwnerRequestDeadline(", start);
   const detail = page.slice(start, end);
-  assert.match(detail, /const minimumFeeNote = isMinimumPlatformFeeApplied\(price, platformFee, reservation\.platformFeePercent\)/);
+  assert.match(detail, /const minimumFeeNote = isMinimumPlatformFeeApplied\(reservation\.feePayer === "renter" \? ownerPayout : price, platformFee, reservation\.platformFeePercent\)/);
   assert.match(detail, /offers\.detail\.minimumFee/);
-  assert.match(detail, /\$\{minimumFeeNote\}/);
+  assert.match(detail, /\$\{reservation\.feePayer === "renter" \? "" : minimumFeeNote\}/);
   const expected = ["minimální provize", "minimálna provízia", "minimum fee", "Mindestgebühr", "minimalna prowizja"];
   for (const translated of expected) {
     assert.ok(i18n.includes('"offers.detail.minimumFee": "' + translated + '"'), translated);

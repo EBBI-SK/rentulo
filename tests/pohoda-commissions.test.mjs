@@ -148,6 +148,8 @@ test('original commission remains one receivable, CZK foreign currency, no payme
   const xml = createPohodaXml([entry], '2026-10');
   assert.match(xml, /<inv:invoiceType>receivable<\/inv:invoiceType>/);
   assert.match(xml, /<typ:ids>Provizie Rentulo<\/typ:ids>/);
+  assert.match(xml, /<inv:text>Provízia Rentulo – rezervácia R-000035<\/inv:text>/);
+  assert.match(xml, /<inv:text>Sprostredkovateľská provízia Rentulo – rezervácia R-000035<\/inv:text>/);
   assert.match(xml, /<typ:ids>CZK<\/typ:ids>/);
   assert.match(xml, /<typ:rate>0.0408163265<\/typ:rate>/);
   assert.match(xml, /ECB 2026-10-16 1 EUR = 24.5 CZK/);
@@ -479,4 +481,33 @@ test('Prague date respects UTC boundary and DST for trusted returned timestamp',
   assert.throws(() => convert([sample({ return_confirmed_at: '2026-10-31T23:30:00Z',
     document_date: '2026-10-31', parent_transfer_at: '2026-11-01T01:00:00Z' })]),
     /nesuhlasi s dnom/);
+});
+
+ test('renter-paid fee uses renter as accounting partner and separates rental from payment', () => {
+  const renter = '33333333-3333-4333-8333-333333333333';
+  const input = sample({fee_payer:'renter', renter_id:renter, payment_renter_id:renter, renter_name:'Jan Novak', rental_total_czk:'270', commission_czk:'70', stripe_charge_balance_minor:'27000'});
+  const [entry] = convert([input]);
+  assert.equal(entry.partnerName, 'Jan Novak');
+  assert.equal(entry.rentalPrice, 200);
+  assert.equal(entry.amount, 270);
+  const xml = createPohodaXml([entry], '2026-10');
+  assert.equal((xml.match(/<inv:text>Servisný poplatok Rentulo – rezervácia R-000035<\/inv:text>/g) || []).length, 2);
+  assert.match(xml, /<typ:ids>Provizie Rentulo<\/typ:ids>/);
+  assert.match(xml, /<typ:name>Jan Novak<\/typ:name>/);
+  assert.match(xml, /<typ:unitPrice>70.00<\/typ:unitPrice>/);
+  assert.doesNotMatch(xml, /<inv:text>(?:Provízia|Sprostredkovateľská provízia) Rentulo/);
+  assert.throws(() => convert([{...input, payment_renter_id:''}]), /payment_renter_id/);
+});
+
+
+test('renter-paid extension uses the service-fee wording for both XML descriptions', () => {
+  const renter = '33333333-3333-4333-8333-333333333333';
+  const [entry] = convert([extension({
+    fee_payer: 'renter', renter_id: renter, payment_renter_id: renter, renter_name: 'Jan Novak',
+    rental_total_czk: '165', owner_payout_czk: '150', commission_czk: '15',
+  })], { extensionReviewRef: 'STRIPE-REVIEW-2026-10' });
+  const xml = createPohodaXml([entry], '2026-10');
+  assert.equal((xml.match(/<inv:text>Servisný poplatok Rentulo – predĺženie rezervácie R-000035<\/inv:text>/g) || []).length, 2);
+  assert.match(xml, /<typ:ids>Provizie Rentulo<\/typ:ids>/);
+  assert.match(xml, /<typ:unitPrice>15.00<\/typ:unitPrice>/);
 });

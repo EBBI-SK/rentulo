@@ -183,9 +183,9 @@ test("private-party disclosure remains in terms; illegal content reports stay in
   assert.match(contact, /rentulo@rentulo\.com/);
 });
 
-test("registration captures exact displayed V1.0 legal version and locale", () => {
+test("registration captures exact displayed terms 1.1 and privacy 1.0 versions and locale", () => {
   const registration = read("js/registration-page.js");
-  assert.match(registration, /terms_version:\s*"1\.0"/);
+  assert.match(registration, /terms_version:\s*"1\.1"/);
   assert.match(registration, /privacy_notice_version:\s*"1\.0"/);
   assert.match(registration, /terms_language:\s*preferredLanguage/);
   assert.match(registration, /terms_accepted_at:\s*now/);
@@ -193,30 +193,27 @@ test("registration captures exact displayed V1.0 legal version and locale", () =
 });
 
 
-test("Rentulo V1 legal notices consistently use the first document version 1.0", () => {
+test("terms 1.1 and unchanged privacy 1.0 are displayed consistently", () => {
   const translate = dictionary();
-  const keys = [
-    "terms.eyebrow", "terms.section15.item3",
-    "privacy.eyebrow", "privacy.s13p2",
-    "registration.termsVersionNote"
-  ];
   for (const language of languages) {
-    for (const key of keys) {
-      const message = translate(key, language);
-      assert.match(message, /\b1\.0\b/, `${language}: ${key}`);
-      assert.doesNotMatch(message, /\b1\.1\b/, `${language}: ${key}`);
+    for (const key of ["terms.eyebrow", "terms.section15.item3"]) {
+      assert.match(translate(key, language), /\b1\.1\b/, `${language}: ${key}`);
     }
+    for (const key of ["privacy.eyebrow", "privacy.s13p2"]) {
+      assert.match(translate(key, language), /\b1\.0\b/, `${language}: ${key}`);
+      assert.doesNotMatch(translate(key, language), /\b1\.1\b/);
+    }
+    assert.match(translate("registration.termsVersionNote", language), /1\.1.*1\.0/);
   }
-  for (const page of ["obchodni-podminky.html", "ochrana-osobnich-udaju.html", "registrace.html"]) {
-    assert.match(read(page), /verz[ei] 1\.0/);
-    assert.doesNotMatch(read(page), /\b1\.1\b/, page);
-  }
+  assert.match(read("obchodni-podminky.html"), /verze 1\.1/);
+  assert.match(read("ochrana-osobnich-udaju.html"), /verze 1\.0/);
+  assert.match(read("registrace.html"), /verze 1\.1.*verze 1\.0/);
   const registration = read("js/registration-page.js");
-  assert.match(registration, /terms_version:\s*"1\.0"/);
+  assert.match(registration, /terms_version:\s*"1\.1"/);
   assert.match(registration, /privacy_notice_version:\s*"1\.0"/);
 });
 
-test("public copy does not show internal V1 label while legal versions remain 1.0", () => {
+test("public copy does not show internal V1 label", () => {
   const translate = dictionary();
   const publicKeys = [
     "offer.transportConfirmation", "offer.transportNotAllowed", "offer.transportMustConfirm",
@@ -237,7 +234,7 @@ test("public copy does not show internal V1 label while legal versions remain 1.
   }
   for (const language of languages) {
     for (const key of ["terms.eyebrow", "privacy.eyebrow", "registration.termsVersionNote"]) {
-      assert.match(translate(key, language), /\b1\.0\b/, `${language}:${key}`);
+      assert.match(translate(key, language), key === "terms.eyebrow" ? /\b1\.1\b/ : /\b1\.0\b/, `${language}:${key}`);
     }
   }
 });

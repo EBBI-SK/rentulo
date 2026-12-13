@@ -26,6 +26,7 @@ let navGlobalDropdownDismissalBound = false;
 let navProfileSummary = null;
 let navReservationsDataCache = null;
 let navNotificationLoadSeq = 0;
+let navTermsAcceptanceModulePromise = null;
 
 function navIsLoggedIn() {
   return Boolean(navVerifiedUser);
@@ -1530,6 +1531,7 @@ async function navLogoutUser() {
   }
 
   navClearLocalLogin();
+  try { window.sessionStorage.removeItem("rentuloTermsDeferred"); } catch (_error) {}
   window.location.href = "index.html";
 }
 
@@ -1632,6 +1634,22 @@ function navCloneReservationsResult(result) {
   };
 }
 
+// The legacy safe RPC may not expose fee_payer. Its saved amounts and rental days
+// distinguish the two models unambiguously when the fee is positive.
+function navReservationFeeSnapshot(row) {
+  if (!row || row.fee_payer != null) return row;
+  const fields = [row.days, row.price_per_day, row.total_price, row.platform_fee_amount, row.owner_payout];
+  if (fields.some(value => value == null || value === "")) return row;
+  const [days, daily, total, fee, payout] = fields.map(Number);
+  if (![days, daily, total, fee, payout].every(Number.isSafeInteger) ||
+      days <= 0 || daily <= 0 || fee <= 0 || payout < 0 ||
+      !Number.isSafeInteger(days * daily) || payout + fee !== total) return row;
+  const rental = days * daily;
+  if (payout === rental && total === rental + fee) return { ...row, fee_payer: "renter" };
+  if (total === rental) return { ...row, fee_payer: "owner" };
+  return row;
+}
+
 function navGetReservationsData() {
   const currentUser = navGetCurrentUser();
   const supabaseClient = navGetSupabaseClient();
@@ -1682,7 +1700,7 @@ function navGetReservationsData() {
       }
 
       return {
-        data: Array.isArray(safeResult.data) ? safeResult.data : [],
+        data: Array.isArray(safeResult.data) ? safeResult.data.map(navReservationFeeSnapshot) : [],
         error: safeResult.error || null
       };
     } catch (error) {
@@ -2213,6 +2231,33 @@ function navGetAuthStateRefreshPlan(event, previousUserId, nextUserId) {
   };
 }
 
+// Enabled for the coordinated Terms 1.1 release in both configured environments.
+async function navRefreshTermsAcceptance(page) {
+  if (typeof RENTULO_DEPLOY_TARGET === "undefined" || !["test", "prod"].includes(RENTULO_DEPLOY_TARGET)) return;
+  if (!navVerifiedUser && !window.rentuloTermsAcceptance) return;
+  try {
+    if (!window.rentuloTermsAcceptance) {
+      if (!navTermsAcceptanceModulePromise) {
+        navTermsAcceptanceModulePromise = new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "js/terms-acceptance.js";
+          script.onload = resolve;
+          script.onerror = () => { script.remove(); reject(new Error("Terms UI unavailable")); };
+          document.head.appendChild(script);
+        });
+      }
+      await navTermsAcceptanceModulePromise;
+    }
+    await window.rentuloTermsAcceptance.refresh({
+      client: navGetSupabaseClient(), user: navVerifiedUser, page,
+      getLanguage: navGetLanguage, getCurrentUser: navGetCurrentUser
+    });
+  } catch (error) {
+    navTermsAcceptanceModulePromise = null;
+    console.warn("Stav přijetí obchodních podmínek se nepodařilo načíst.", error);
+  }
+}
+
 async function initializeSharedNavigation() {
   const page = document.body.dataset.navigationPage;
 
@@ -2225,6 +2270,7 @@ async function initializeSharedNavigation() {
   navSetupContextBackLinks();
   await navGetVerifiedUser();
   renderSharedNavigation(page);
+  void navRefreshTermsAcceptance(page);
 
   const shouldLoadAccountData = navShouldLoadAccountData(page);
 
@@ -2257,6 +2303,12 @@ async function initializeSharedNavigation() {
       navAuthPromise = Promise.resolve(navVerifiedUser);
 
       if (refreshPlan.userChanged) {
+        if (window.rentuloTermsAcceptance) {
+          window.rentuloTermsAcceptance.forgetDismissal(previousUserId);
+          window.rentuloTermsAcceptance.reset();
+        }
+        // Do not call Supabase RPC inside its auth callback.
+        window.setTimeout(() => { void navRefreshTermsAcceptance(page); }, 0);
         navInvalidateReservationsData();
         window.rentuloAccountNotificationCount = 0;
         window.rentuloAccountNotificationCounts = {

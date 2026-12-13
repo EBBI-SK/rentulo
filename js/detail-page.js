@@ -1,5 +1,14 @@
     const PLATFORM_FEE_PERCENT = 10;
     const PLATFORM_FEE_MINIMUM_CZK = 70;
+    function calculateRenterBookingPrice(days, dailyPrice) {
+      const rental = days * dailyPrice;
+      if (!Number.isSafeInteger(rental) || rental <= 0 || !Number.isInteger(days) || days <= 0) {
+        return null;
+      }
+      const fee = Math.max(Math.round(rental * PLATFORM_FEE_PERCENT / 100), PLATFORM_FEE_MINIMUM_CZK);
+      const total = rental + fee;
+      return Number.isSafeInteger(total) ? { rental, fee, total } : null;
+    }
     let currentOffer = null;
     let detailPageState = "idle";
     let detailBookingMessage = "";
@@ -716,6 +725,14 @@ function renderDetailImage(offer) {
                 <strong>${escapeHtml(formatDetailMoney(price))}</strong>
               </div>
 
+              <div class="calc-row">
+                <span>${detailTranslate("detail.rentalSubtotal")}</span>
+                <strong id="calcRental">-</strong>
+              </div>
+              <div class="calc-row">
+                <span>${detailTranslate("detail.serviceFee")}</span>
+                <strong id="calcFee">-</strong>
+              </div>
               <div class="calc-row calc-total">
                 <span>${detailTranslate("detail.total")}</span>
                 <strong id="calcTotal">-</strong>
@@ -1074,6 +1091,8 @@ const hasGps = offerHasGpsLocation(offer);
       const bookingTimeHelp = document.getElementById("bookingTimeHelp");
       const calcDays = document.getElementById("calcDays");
       const calcTotal = document.getElementById("calcTotal");
+      const calcRental = document.getElementById("calcRental");
+      const calcFee = document.getElementById("calcFee");
       const rentButton = document.getElementById("rentButton");
       const bookingDateHelp = document.getElementById("bookingDateHelp");
       const detailAvailabilityPanel = document.getElementById("detailAvailabilityPanel");
@@ -1086,6 +1105,8 @@ const hasGps = offerHasGpsLocation(offer);
         !pickupMinuteInput ||
         !calcDays ||
         !calcTotal ||
+        !calcRental ||
+        !calcFee ||
         !rentButton
       ) {
         return;
@@ -1193,12 +1214,14 @@ const hasGps = offerHasGpsLocation(offer);
         const activeEndDate = endDateInput.value;
         const pickupTime = pickupTimeInput.value;
         const days = getDaysBetween(activeStartDate, activeEndDate);
-        const total = days * getOfferPrice(offer);
+        const quote = calculateRenterBookingPrice(days, getOfferPrice(offer));
 
         calcDays.textContent = days > 0 ? getDetailDaysText(days) : "-";
-        calcTotal.textContent = days > 0 ? formatDetailMoney(total) : "-";
+        calcRental.textContent = quote ? formatDetailMoney(quote.rental) : "-";
+        calcFee.textContent = quote ? formatDetailMoney(quote.fee) : "-";
+        calcTotal.textContent = quote ? formatDetailMoney(quote.total) : "-";
 
-        if (!activeStartDate || !activeEndDate || days <= 0) {
+        if (!activeStartDate || !activeEndDate || days <= 0 || !quote) {
           setAvailabilityDisplay("available");
           if (bookingDateHelp) {
             bookingDateHelp.textContent = !activeStartDate || !activeEndDate

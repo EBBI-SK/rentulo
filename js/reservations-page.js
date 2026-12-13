@@ -416,6 +416,7 @@ category: row.category || reservationsTranslate("reservations.fallback.other", "
         totalDays: Number(row.total_days || row.days || 0),
         days: Number(row.total_days || row.days || 0),
         totalPrice: Number(row.total_price || 0),
+        feePayer: row.fee_payer || null,
 
         platformFeePercent: Number(row.platform_fee_percent || PLATFORM_FEE_PERCENT),
         platformFeeAmount: Number(row.platform_fee_amount || 0),
@@ -942,6 +943,7 @@ return (
     }
 
     let reservationPaymentModalAmount = null;
+    let reservationPaymentModalFeeParts = null;
     let reservationPaymentModalResolve = null;
     let reservationPaymentModalReturnFocus = null;
 
@@ -952,6 +954,7 @@ return (
         description: document.getElementById("reservationPaymentModalDescription"),
         noShowWarning: document.getElementById("reservationPaymentModalNoShowWarning"),
         amount: document.getElementById("reservationPaymentModalAmount"),
+        breakdown: document.getElementById("reservationPaymentModalBreakdown"),
         noShowTermsLink: document.getElementById("reservationPaymentModalTermsLink"),
         cancelButton: document.querySelector('[data-reservations-payment-modal-action="cancel"]'),
         confirmButton: document.querySelector('[data-reservations-payment-modal-action="confirm"]')
@@ -964,20 +967,29 @@ return (
       if (elements.title) {
         elements.title.textContent = reservationsTranslate(
           "reservations.paymentModal.title",
-          "Potvrdit testovac\u00ed platbu?"
+          "Pokračovat k platbě?"
         );
       }
 
       if (elements.description) {
         elements.description.textContent = reservationsTranslate(
           "reservations.paymentModal.description",
-          "Jde o testovac\u00ed platbu. Po potvrzen\u00ed bude rezervace ozna\u010dena jako zaplacen\u00e1."
+          "Přejdete na zabezpečenou platbu Stripe. Rezervace bude zaplacena až po potvrzení platby."
         );
       }
 
       if (elements.amount) {
         elements.amount.textContent = reservationPaymentModalAmount === null ? "" :
           formatReservationsMoney(reservationPaymentModalAmount);
+      }
+
+      if (elements.breakdown) {
+        const parts = reservationPaymentModalFeeParts;
+        elements.breakdown.hidden = !parts;
+        elements.breakdown.textContent = parts
+          ? reservationsTranslate("detail.rentalSubtotal", "Cena pronájmu") + ": " + formatReservationsMoney(parts.rental) +
+            " · " + reservationsTranslate("detail.serviceFee", "Servisní poplatek Rentulo") + ": " + formatReservationsMoney(parts.fee)
+          : "";
       }
 
       if (elements.noShowWarning) {
@@ -1047,8 +1059,17 @@ return (
       }
     }
 
-    function openReservationPaymentModal(amount) {
+    function getReservationPaymentFeeParts(reservation, amount) {
+      if (!reservation || reservation.feePayer !== "renter") return null;
+      const rental = reservation.ownerPayout;
+      const fee = reservation.platformFeeAmount;
+      if (![amount, rental, fee].every(Number.isSafeInteger) || rental <= 0 || fee <= 0 || rental + fee !== amount) return null;
+      return { rental, fee };
+    }
+
+    function openReservationPaymentModal(amount, reservation) {
       reservationPaymentModalAmount = amount;
+      reservationPaymentModalFeeParts = getReservationPaymentFeeParts(reservation, amount);
       const elements = getReservationPaymentModalElements();
 
       if (!elements.overlay) {
@@ -1301,7 +1322,7 @@ return (
         showReservationsNotice(reservationsTranslate("reservations.error.notFound", "Rezervace nebyla nalezena."), "error");
         return;
       }
-      const confirmPayment = await openReservationPaymentModal(getSafeReservationTotalPrice(reservationToPay));
+      const confirmPayment = await openReservationPaymentModal(getSafeReservationTotalPrice(reservationToPay), reservationToPay);
 
       if (!confirmPayment) {
         return;
@@ -1653,6 +1674,7 @@ return (
           · ${escapeHtml(extensionText("until"))}: ${escapeHtml(formatReservationsDate(extension.new_end_date))}
           · ${escapeHtml(extensionText("extra"))}: ${escapeHtml(formatReservationsMoney(extension.amount_total))}
         </p>
+        ${reservation.feePayer === "renter" ? `<small>${escapeHtml(reservationsTranslate("detail.rentalSubtotal", "Cena pronájmu"))}: ${escapeHtml(formatReservationsMoney(extension.owner_payout))} · ${escapeHtml(reservationsTranslate("detail.serviceFee", "Servisní poplatek Rentulo"))}: ${escapeHtml(formatReservationsMoney(extension.platform_fee_amount))}</small>` : ""}
       ` : "";
       const pay = approved ? `
         <small>${escapeHtml(extensionText("deadline"))}: ${escapeHtml(formatReservationExpiry(extension.payment_deadline_at))}</small>
@@ -1697,6 +1719,9 @@ return (
       return `
         <div class="reservation-detail-panel">
           <div class="detail-grid">
+            ${reservation.feePayer === "renter" ? `
+              <div class="info-box"><span>${escapeHtml(reservationsTranslate("detail.rentalSubtotal", "Cena pronájmu"))}</span><strong>${escapeHtml(formatReservationsMoney(reservation.ownerPayout))}</strong></div>
+              <div class="info-box"><span>${escapeHtml(reservationsTranslate("detail.serviceFee", "Servisní poplatek Rentulo"))}</span><strong>${escapeHtml(formatReservationsMoney(reservation.platformFeeAmount))}</strong></div>` : ""}
             <div class="info-box">
               <span>${escapeHtml(
                 getSafeReservationContactVisible(status)
