@@ -10,13 +10,13 @@ begin
       and btrim(s.decrypted_secret,'/')='https://vspposovhdgvbeukoivh.supabase.co') then
     raise exception 'Renter fee: TEST project only';
   end if;
-  if md5(btrim(pg_get_functiondef('public.prepare_reservation_insert()'::regprocedure), E'\n\r ')) is distinct from '1aff60a46da4edaf14726c1f1a5f9859' then
+  if md5(btrim(replace(pg_get_functiondef('public.prepare_reservation_insert()'::regprocedure), chr(13) || chr(10), chr(10)), E'\n\r ')) is distinct from '1aff60a46da4edaf14726c1f1a5f9859' then
     raise exception 'Unexpected definition: public.prepare_reservation_insert()';
   end if;
-  if md5(btrim(pg_get_functiondef('public.protect_reservation_immutable_fields()'::regprocedure), E'\n\r ')) is distinct from '504bbe12e7fd59f1cc75b24efde67ce9' then
+  if md5(btrim(replace(pg_get_functiondef('public.protect_reservation_immutable_fields()'::regprocedure), chr(13) || chr(10), chr(10)), E'\n\r ')) is distinct from '504bbe12e7fd59f1cc75b24efde67ce9' then
     raise exception 'Unexpected definition: public.protect_reservation_immutable_fields()';
   end if;
-  if md5(btrim(pg_get_functiondef('public.request_reservation_extension(uuid,date)'::regprocedure), E'\n\r ')) is distinct from '501552197a82bffcd3ae3d75e9c695be' then
+  if md5(btrim(replace(pg_get_functiondef('public.request_reservation_extension(uuid,date)'::regprocedure), chr(13) || chr(10), chr(10)), E'\n\r ')) is distinct from '501552197a82bffcd3ae3d75e9c695be' then
     raise exception 'Unexpected definition: public.request_reservation_extension(uuid,date)';
   end if;
 end;
