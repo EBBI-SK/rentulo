@@ -828,3 +828,105 @@ body[data-navigation-page="vysledky"] .nearby-results-banner.warning span {
 .rentulo-identity-notice button:focus-visible { outline: 2px solid #0e5037; outline-offset: 3px; }
 
 .rentulo-identity-return { color: #0e5037; font-weight: 800; text-decoration: underline; }
+
+/* Updated Terms 1.1: existing-account notice and optional review dialog. */
+body .rentulo-terms-notice[hidden],
+body .rentulo-terms-error[hidden] { display: none !important; }
+body .rentulo-terms-notice {
+  box-sizing: border-box;
+  width: min(1120px, calc(100% - 32px));
+  margin: 10px auto;
+  padding: 12px 16px;
+  border: 1px solid var(--rentulo-attention-border);
+  border-radius: 12px;
+  background: var(--rentulo-attention-soft);
+  color: var(--rentulo-attention-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 auto;
+  font-size: 14px;
+  font-weight: 700;
+}
+body .rentulo-terms-dialog {
+  box-sizing: border-box;
+  width: min(530px, calc(100% - 28px));
+  max-height: calc(100% - 28px);
+  margin: auto;
+  padding: 26px;
+  overflow: auto;
+  border: 1px solid var(--rentulo-line);
+  border-radius: 20px;
+  background: var(--rentulo-surface);
+  color: var(--rentulo-ink);
+  font: 500 15px/1.55 var(--rentulo-font);
+  box-shadow: 0 20px 70px rgba(16, 32, 25, .20);
+}
+body .rentulo-terms-dialog::backdrop { background: rgba(15, 58, 45, .46); }
+body .rentulo-terms-dialog h2 {
+  margin: 0 0 12px;
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 800;
+  color: var(--rentulo-green-dark);
+}
+/* The heading receives programmatic focus for screen readers, not keyboard actions. */
+body .rentulo-terms-dialog h2:focus { outline: none; }
+body .rentulo-terms-dialog p { margin: 0 0 12px; }
+body .rentulo-terms-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 16px; }
+body .rentulo-terms-links a { color: var(--rentulo-green-dark); text-decoration: underline; font-weight: 700; }
+body .rentulo-terms-confirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--rentulo-line);
+  border-radius: 12px;
+  background: var(--rentulo-green-soft);
+  cursor: pointer;
+  font-size: 14px;
+}
+body .rentulo-terms-confirmation input[type="checkbox"] {
+  appearance: auto;
+  box-sizing: border-box;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--rentulo-action-green);
+}
+body .rentulo-terms-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+body .rentulo-terms-notice button,
+body .rentulo-terms-dialog button {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1px solid var(--rentulo-action-green);
+  border-radius: 10px;
+  background: var(--rentulo-action-green);
+  color: white;
+  font: 700 14px/1.3 var(--rentulo-font);
+  cursor: pointer;
+}
+body .rentulo-terms-dialog .rentulo-terms-later {
+  background: var(--rentulo-green-soft);
+  color: var(--rentulo-green-dark);
+  border-color: var(--rentulo-line);
+}
+body .rentulo-terms-dialog .rentulo-terms-accept:disabled { opacity: .48; cursor: not-allowed; }
+body .rentulo-terms-dialog button:focus-visible,
+body .rentulo-terms-dialog a:focus-visible,
+body .rentulo-terms-dialog input:focus-visible,
+body .rentulo-terms-notice button:focus-visible { outline: 2px solid var(--rentulo-green-dark); outline-offset: 3px; }
+body .rentulo-terms-dialog .rentulo-terms-error { margin: 12px 0 0; color: var(--rentulo-attention-ink); font-weight: 700; }
+@media (max-width: 520px) {
+  body .rentulo-terms-dialog { padding: 20px; }
+  body .rentulo-terms-dialog h2 { font-size: 21px; }
+  body .rentulo-terms-notice { flex-wrap: wrap; }
+  body .rentulo-terms-notice button { width: 100%; }
+  body .rentulo-terms-actions { flex-direction: column; }
+  body .rentulo-terms-actions button { width: 100%; }
+}

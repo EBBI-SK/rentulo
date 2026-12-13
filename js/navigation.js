@@ -26,6 +26,7 @@ let navGlobalDropdownDismissalBound = false;
 let navProfileSummary = null;
 let navReservationsDataCache = null;
 let navNotificationLoadSeq = 0;
+let navTermsAcceptanceModulePromise = null;
 
 function navIsLoggedIn() {
   return Boolean(navVerifiedUser);
@@ -1530,6 +1531,7 @@ async function navLogoutUser() {
   }
 
   navClearLocalLogin();
+  try { window.sessionStorage.removeItem("rentuloTermsDeferred"); } catch (_error) {}
   window.location.href = "index.html";
 }
 
@@ -2229,6 +2231,33 @@ function navGetAuthStateRefreshPlan(event, previousUserId, nextUserId) {
   };
 }
 
+// Only TEST enables this UI until the coordinated legal/database PROD release.
+async function navRefreshTermsAcceptance(page) {
+  if (typeof RENTULO_DEPLOY_TARGET === "undefined" || RENTULO_DEPLOY_TARGET !== "test") return;
+  if (!navVerifiedUser && !window.rentuloTermsAcceptance) return;
+  try {
+    if (!window.rentuloTermsAcceptance) {
+      if (!navTermsAcceptanceModulePromise) {
+        navTermsAcceptanceModulePromise = new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "js/terms-acceptance.js";
+          script.onload = resolve;
+          script.onerror = () => { script.remove(); reject(new Error("Terms UI unavailable")); };
+          document.head.appendChild(script);
+        });
+      }
+      await navTermsAcceptanceModulePromise;
+    }
+    await window.rentuloTermsAcceptance.refresh({
+      client: navGetSupabaseClient(), user: navVerifiedUser, page,
+      getLanguage: navGetLanguage, getCurrentUser: navGetCurrentUser
+    });
+  } catch (error) {
+    navTermsAcceptanceModulePromise = null;
+    console.warn("Stav přijetí obchodních podmínek se nepodařilo načíst.", error);
+  }
+}
+
 async function initializeSharedNavigation() {
   const page = document.body.dataset.navigationPage;
 
@@ -2241,6 +2270,7 @@ async function initializeSharedNavigation() {
   navSetupContextBackLinks();
   await navGetVerifiedUser();
   renderSharedNavigation(page);
+  void navRefreshTermsAcceptance(page);
 
   const shouldLoadAccountData = navShouldLoadAccountData(page);
 
@@ -2273,6 +2303,12 @@ async function initializeSharedNavigation() {
       navAuthPromise = Promise.resolve(navVerifiedUser);
 
       if (refreshPlan.userChanged) {
+        if (window.rentuloTermsAcceptance) {
+          window.rentuloTermsAcceptance.forgetDismissal(previousUserId);
+          window.rentuloTermsAcceptance.reset();
+        }
+        // Do not call Supabase RPC inside its auth callback.
+        window.setTimeout(() => { void navRefreshTermsAcceptance(page); }, 0);
         navInvalidateReservationsData();
         window.rentuloAccountNotificationCount = 0;
         window.rentuloAccountNotificationCounts = {
