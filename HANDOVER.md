@@ -1,5 +1,43 @@
 # Rentulo – HANDOVER
 
+## 13. 12. 2026 – Body 9–10: nový servisný poplatok a protokoly, TEST
+
+**Stav:** praktický test R-000056 uzavretý na rozhodnutie operátora; ďalší celý prenájom sa neopakuje. TEST `rentulo.eu` / `main` `887f384a21d1035f2089a305f479d1de16c07062`, Vercel READY, záverečné lokálne testy **1362/1362, fail 0**. PROD `rentulo.com` / `production` `14e5ef152492f9cadf49a2ab7d03c706afff7dd1` READY, týmto balíkom nezmenený. PR #242 (nový model a protokol), následné opravy platobného potvrdenia a oddelenie protokolov, PR #244 (POHODA texty). Dôkazy vychádzajú z GitHub/Vercel kontrol, operátorových SQL výsledkov, Stripe Sandbox a praktických kontrol UI/e-mailov z 13. 12. Tento záznam má prednosť v rozsahu dnešných zmien pred staršími sekciami; ostatné historické míľniky nie sú novým auditom celého projektu.
+
+### Pravidlá nového modelu a zachovanie histórie
+
+- TEST: `fee_payer = renter` pre nové rezervácie, cena prenájmu je celý príjem prenajímateľa; servisný poplatok nájomcu je 10 % z ceny prenájmu, minimálne 70 CZK na rezerváciu. Pri predĺžení sa prepočíta poplatok z celkovej ceny prenájmu a doplatí iba rozdiel oproti už účtovaným poplatkom. Pôvodný model (`fee_payer = owner`) a jeho uložené sumy sa nemenia ani pri predĺžení. PROD zatiaľ používa pôvodný model.
+- Pred zmenou právneho textu archivované pôvodné podmienky 1.0 v `docs/legal/terms-1.0.json`. TEST podmienky 1.1, Privacy 1.0 nezmenená, registračný trigger kontroluje verziu. Kontrola: terms_1_1_active=true, privacy_1_0_present=true, signup_trigger_active=true, pôvodná akceptácia 1 zachovaná. To nepreukazuje prijatie 1.1 existujúcim používateľom; neprepisovať historické súhlasy. Dátum účinnosti pre PROD a spôsob oznámenia/evidencie akceptácie existujúcich účtov musia byť potvrdené pred produkčným prechodom.
+- Dobrovoľný protokol sa generuje lokálne na tlač/PDF; nezavádza nový serverový archív, podpisovanie na diaľku ani zmenu PIN. Pred odovzdaním je k dispozícii odovzdávací protokol; po odovzdaní protokol o vrátení s aktuálnym termínom a sumami po zaplatenom predĺžení. Už podpísané odovzdanie sa neopakuje. Rozhodujúce systémové udalosti sú PIN + potvrdenie odovzdania a potvrdenie vrátenia.
+
+### TEST databáza a Edge Function – vykonané, neopakovať
+
+- Projekt `vspposovhdgvbeukoivh`. `docs/sql/20261213_renter_fee_TEST.sql` aplikovaný úspešne po oprave porovnania CRLF/LF kontrolných odtlačkov (commit `86b9a04`); `..._TEST_VERIFY.sql` potvrdil `fee_payer` v troch funkciách a pri kontrole pred prvou novou rezerváciou 13 pôvodných rezervácií, 0 nových, 0 neplatných rezervácií, 0 neplatných predĺžení. `docs/sql/20261213_terms_1_1_TEST.sql` aplikovaný po obdobnej oprave kontrolného odtlačku (commit `e24415a`). Guardy zostali zachované.
+- `send-reservation-email` nasadená do TEST. `docs/sql/20261213_paid_renter_email_TEST.sql` upravuje frontu pri prechode na `paid`: e-mail aj nájomcovi, bez zmeny opt-in SMS prenajímateľa. Aplikovaný v TEST; jednorazová náprava `docs/sql/20261213_paid_renter_email_TEST_R000056.sql` doplnila chýbajúci e-mail pre konkrétnu rezerváciu (commit `ae12b97`), jeho doručenie potvrdené. Tento jednorazový TEST skript neprenášať do PROD. Pri najbližšej novej platbe cielene overiť automatické doručenie obom stranám; dnešná náprava sama osebe nedokazuje nový automatický tok.
+- TEST SQL sú už vykonané; znovu ich nespúšťať. Pre PROD pripraviť samostatné SQL so správnym guardom a kontrolou aktuálnych definícií, koordinovaný web/DB/Edge release a kontrolu po nasadení. Nikdy nezameniť TEST a PROD referencie alebo secrets.
+
+### Praktický dôkaz – rezervácia R-000056, Stripe Sandbox
+
+| Kontrola | Výsledok 13. 12. 2026 |
+| --- | --- |
+| Pôvodný prenájom (3 dni po 150 CZK) | 450 CZK + 70 CZK poplatok = 520 CZK; schválené, zaplatené |
+| Odovzdanie | PIN overený, potvrdenie majiteľa; `picked_up`; bez predčasného transferu |
+| Predĺženie o 1 deň do 17. 12. 2026 15:00 | 150 CZK doplatok, 0 CZK ďalší poplatok; potvrdený termín a súčet v UI |
+| Konečný stav | `returned`, potvrdenie 13. 12. 2026 12:23:25 UTC; celkovo zaplatených 670 CZK |
+| Stripe Connect | Pôvodných 450 CZK a doplatok 150 CZK: oba `succeeded`, rovnaký cieľový účet, overené priamo v Sandbox. Retry cron aktívny, beh 12:25 UTC úspešný. Celkom 600 CZK, nie bankový payout. |
+| Komunikácia | Žiadosť, schválenie, platba, prevzatie, žiadosť/schválenie/platba predĺženia a vrátenie doručené príslušným stranám; pôvodná platba nájomcovi doplnená jednorazovo, pozri vyššie. |
+| Protokoly a história | Tlačový tok, aktualizácia údajov po predĺžení, samostatný protokol o vrátení, suma a stav prevodu v histórii overené. |
+| Hodnotenia účastníkov | Dve hodnotenia po 5 hviezdičiek, uložené a zobrazené; formulár nahradený uloženým hodnotením. Nezamieňať s osobitným hodnotením platformy Rentulo. |
+| POHODA | Export R-000056: 1 XML ostatná pohľadávka RP-000056, 2 kontrolné riadky CSV. Nájomca je účtovný partner; 70 CZK, 2,86 EUR, kurz ECB 11. 12. 2026 24,495 CZK/EUR, dátum dokladu 13. 12. 2026. Predĺženie s nulovým poplatkom nevytvorilo ďalší doklad. |
+
+- POHODA úprava PR #244 / commit `986b417`, merge `887f384`: oba XML popisy pre nový model „Servisný poplatok Rentulo“, pôvodné popisy pre historické provízie nezmenené, predkontácia `Provizie Rentulo` (MD 315100 / DAL 602100) a formát/výpočty nezmenené. Export opätovne úspešne vygenerovaný a texty XML skontrolované. Chýbajúce údaje o externých Stripe poplatkoch nie sú nahradené nulou; zostáva štandardná kontrola účtovníčkou. Žiadny import do ostrej POHODY, žiadny skutočný bankový payout (Sandbox).
+
+### Nasledujúci krok – pripraviť samostatný PROD release
+
+1. Porovnať `main` s `production`, vybrať iba schválené zmeny nového modelu, protokolov, právnych textov, notifikácií a účtovného exportu. Nezlučovať celý `main` do `production`; vetvy majú odlišnú históriu. Zachovať všetky PROD-specific guardy a existujúce finančné/právne záznamy.
+2. Pred prechodom potvrdiť účinnosť 1.1, oznámenie a evidenciu prijatia existujúcimi používateľmi, kompatibilitu checkoutu, databázy a webu počas nasadenia; vykonať iba schválené kroky v správnom PROD projekte, s bezpečným plánom obnovy a cieleným overením. TEST dáta, jednorazový backfill R-000056 ani lokálne `mobile/` neprenášať. Neopakovanie celého TEST prenájmu nemení tieto release podmienky.
+3. Po samostatnom schválení a nasadení na rentulo.com overiť nové pravidlá a zachovanie starých rezervácií. Následne zosúladiť mobilnú aplikáciu; Rentulo Office a ostrý účtovný import vyhodnotiť oddelene podľa ich skutočného stavu. Táto dokumentácia sama nenasadzuje web, databázu ani Edge Functions.
+
 ## 7. 12. 2026 – Ručné overenie totožnosti: smerovanie na policy@rentulo.com
 
 - **Rozsah:** spoločný modul `supabase/functions/_shared/didit-manual-review-email.mjs` smeruje interné upozornenie o ručnom overení na `policy@rentulo.com` (From: Rentulo GDPR, To, Reply-To). Existujúci technický monitoring zostáva na support@. Bez zmeny databázy, cronov, fronty, idempotencie, podpísaných Office udalostí, právnych textov alebo identity. Pôvodné doručené žiadosti sa neposielajú znovu.
@@ -84,7 +122,7 @@ Vercel PROD **12. 11.**: projekt `rentulo-prod` sleduje vetvu **`production`**, 
 
 - **Cieľová krajina:** prenájmy/pickup vo V1 iba **Česká republika**. Registrácia je možná pre iné štátne príslušnosti; krajinu ponuky/prevzatia kontroluje aplikácia. Predaj podnikateľom/PRO a používateľské dopyty patria do budúcej verzie.
 - **Účastníci:** ne-podnikajúce súkromné osoby, prenajímateľ a nájomca. Prenájom sprostredkúva EBBI s. r. o. Zatiaľ nie sú povolené dopravné prostriedky (autá, motorky, bicykle, kolobežky, lode/kajaky, prívesy a podobné), nebezpečné a nezákonné ponuky.
-- **Cena:** najmenej **100 CZK/deň** za ponuku, ceny a Stripe toky v **CZK**. Platformová provízia **10 % z rezervácie, minimálne 70 CZK za rezerváciu**. Minimum 70 CZK sa vzťahuje na nové rezervácie, historicky uložené provízie sa nemenia. Pri doplatku za predĺženie sa minimum neuplatňuje znova na tú istú rezerváciu.
+- **Cena:** najmenej **100 CZK/deň** za ponuku, ceny a Stripe toky v **CZK**. Poplatok **10 % z ceny prenájmu, minimálne 70 CZK za rezerváciu**. TEST od 13. 12.: pri nových rezerváciách platí nájomca nad rámec ceny prenájmu; PROD zatiaľ pôvodná provízia z podielu prenajímateľa. Pri predĺžení sa zachová model pôvodnej rezervácie a minimum sa neuplatní druhý raz. Historické sumy sa nemenia.
 - **Referenčné čísla:** verejná ponuka `N-000001…`, rezervácia `R-000001…`; v databáze a autorizáciách zostávajú UUID.
 - **Obrazovky:** homepage s mapou a šiestimi hlavnými kategóriami (*Domácnost, Zahrada, Stavba, Hobby, Párty, Ostatní*), výsledky, detail, ponuka, moje ponuky/rezervácie, história, nastavenia, legálne stránky, nová stránka skúseností. Aktívna ponuka vyžaduje aspoň 1 fotografiu. UI aj e-maily podporujú CZ/SK/EN/DE/PL.
 
@@ -170,17 +208,17 @@ Vercel PROD **12. 11.**: projekt `rentulo-prod` sleduje vetvu **`production`**, 
 ## 8. Právne V1.0, GDPR a administrácia
 
 - **Prevádzkovateľ:** EBBI s. r. o., Rybničná 11, 831 07 Bratislava, SR, IČO **46 306 374**. Prevádzkový kontakt `rentulo@rentulo.com`; ochrana súkromia `policy@rentulo.com`.
-- **Právne dokumenty V1.0** (*Obchodné podmienky* a *Ochrana osobných údajov*) v CZ/SK/EN/DE/PL, **účinnosť od 1. 12. 2026**. Nasadené na TEST aj PROD, prijatie terms/privacy sa verziuje v databáze. Finálna právna kontrola pre základný balík bola vykonaná v novembri. Osobitný právny aspekt publikovania recenzií platformy (skrátené meno a moderovanie) je uvedený ako upozornenie v review runbooku; nepredstierať automatickú novú právnu revíziu.
+- **Pôvodné právne dokumenty V1.0** (*Obchodné podmienky* a *Ochrana osobných údajov*; TEST od 13. 12. podmienky 1.1, pozri aktuálny záznam vyššie) v CZ/SK/EN/DE/PL, **účinnosť od 1. 12. 2026**. Nasadené na TEST aj PROD, prijatie terms/privacy sa verziuje v databáze. Finálna právna kontrola pre základný balík bola vykonaná v novembri. Osobitný právny aspekt publikovania recenzií platformy (skrátené meno a moderovanie) je uvedený ako upozornenie v review runbooku; nepredstierať automatickú novú právnu revíziu.
 - **GDPR/DSA:** RLS, evidencie súhlasov, bezpečné procesy na deaktiváciu účtu, moderovanie podnetov/incidentov, retencia, právne pozastavenie. Časť citlivých retenčných/mazacích brán má samostatné schvaľovacie pravidlá; bez osobitného rozhodnutia ich neaktivovať.
 - **Dodávatelia:** Supabase, Vercel, Stripe, Resend, BulkGate, Geoapify EU, OpenStreetMap a statické pomocné služby podľa účinných GDPR informácií. Externá dokumentácia DPA/dátových regiónov a posúdenia sa riadi samostatnými dôkazmi; nevytvárať nové otvorené body len na základe zastaraného októbrového textu.
 - **Daňové postavenie:** slovenská spoločnosť, aktuálne neplatiteľ všeobecnej DPH, registrácia §7a; priebežné daňové/OSS/DAC7 otázky podľa účtovníčky a právnych podkladov. Samotný tento dokument nie je daňové stanovisko.
 
-## 9. POHODA – účtovný export provízií
+## 9. POHODA – účtovný export provízií a servisných poplatkov
 
 - Technická príprava XML/CSV pre **Ostatnú pohľadávku**, predkontácia **`Provizie Rentulo` (MD 315100 / DAL 602100)**, cena a provízia v CZK, kontrolný prepočet EUR; exportér: `scripts/export-pohoda-commissions.mjs`, pomocné skripty `scripts/pohoda-commissions.mjs`, zdrojové SQL v `docs/sql/`.
 - **Dátum dodania pri riadnom `returned`:** dátum dôveryhodného potvrdenia vrátenia `reservations.gdpr_finalized_at` podľa `Europe/Prague`, nie dátum Stripe transferu. Pre CZK/EUR kurz zvoliť **posledný referenčný kurz ECB zverejnený striktne pred dňom dodania**; víkendy/sviatky = posledný dostupný predchádzajúci kurz.
 - Pôvodná kladná provízia a kladná provízia za predĺženie sa evidujú samostatne; nulová dodatočná provízia nevytvára doklad. Neisté refundy, poplatky Stripe za extension, `no_show`, nesúlad dátumu alebo spory sú **manual-review blokátory exportu**, nie dôvod dopĺňať vymyslené údaje.
-- **Stav:** technické riešenie a TEST/PROD podklady pripravené; **reálny import do POHODY a potvrdenie účtovníčkou na živých transakciách zatiaľ ČAKÁ**. Žiadne automatické účtovné exporty s produkčnými údajmi do verejného repozitára.
+- **Stav:** technické riešenie a TEST/PROD podklady pripravené; nový model s nájomcom ako partnerom a novým popisom dokladu prakticky overený v TEST 13. 12. (R-000056). **Reálny import do POHODY a potvrdenie účtovníčkou na živých transakciách zatiaľ ČAKÁ**. Žiadne automatické účtovné exporty s produkčnými údajmi do verejného repozitára.
 - Detailný metodický dokument: [docs/POHODA_PROVIZIE_TEST.md](docs/POHODA_PROVIZIE_TEST.md). Pravidlá pre daňové dátumy nesmie nahradiť starý HANDOVER s platbou/transferom ako dátumom dodania.
 
 ## 10. Technická štruktúra a bezpečné prevádzkové zásahy

@@ -1,5 +1,15 @@
 # Rentulo
 
+## 13. 12. 2026 – Servisný poplatok nájomcu a protokoly: TEST overený
+
+- TEST (`rentulo.eu`, `main`): nová rezervácia = cena prenájmu + servisný poplatok nájomcu **10 % z ceny prenájmu, najmenej 70 CZK za rezerváciu**; prenajímateľ dostane celú cenu prenájmu. Pri predĺžení sa poplatok prepočíta z celkovej ceny prenájmu s odpočítaním už účtovaného poplatku; minimum sa neúčtuje znova. Staré rezervácie a ich predĺženia zachovávajú pôvodný model (`fee_payer`).
+- Praktický TEST R-000056: 450 CZK prenájom + 70 CZK poplatok, predĺženie 150 CZK bez ďalšieho poplatku, celkovo 670 CZK. Po potvrdenom vrátení dva úspešné Stripe Sandbox transfery 450 + 150 CZK; história a obojstranné hodnotenia overené. Dobrovoľný tlačový protokol pred odovzdaním, po odovzdaní samostatný protokol o vrátení s aktuálnymi údajmi po zaplatenom predĺžení. PIN a potvrdenie vrátenia zostávajú samostatné systémové kroky.
+- POHODA TEST: 1 XML doklad, 2 kontrolné riadky, 70 CZK (2,86 EUR podľa kurzu ECB z 11. 12. 2026). Partnerom je nájomca, text „Servisný poplatok Rentulo“, predkontácia `Provizie Rentulo` nezmenená. Ostrý import neprebehol; kontrola Stripe nákladov/refundov zostáva na účtovníčke.
+- TEST obchodné podmienky 1.1 v piatich jazykoch, Privacy 1.0; pôvodné podmienky archivované, pôvodná akceptácia zachovaná. E-mail o platbe bol nájomcovi v tomto teste doplnený dodatočne; automatické doručenie pri ďalšej novej platbe ešte nie je prakticky potvrdené. Neopakovať celý prenájom len kvôli tejto kontrole.
+- Stav po PR #244: `main` `887f384`, **1362/1362 testov PASS**, Vercel TEST READY; PROD `production` `14e5ef1` READY bez zmeny v tomto balíku. Nový model zatiaľ NIE JE na rentulo.com. Nasleduje samostatný cielený PROD release po schválení právnej účinnosti, oznámenia zmeny a evidencie akceptácie existujúcich používateľov, s kontrolou kompatibility starej a novej verzie. Mobile/Office nie sú súčasťou tohto webového TEST balíka.
+
+Tento záznam má prednosť pred staršími poznámkami k modelu poplatku, testom a právnej verzii; staršie míľniky ostatných oblastí zostávajú historickými záznamami. Podrobnosti a hranice overenia sú v [HANDOVER.md](HANDOVER.md).
+
 ## 7. 12. 2026 – Ručné overenie totožnosti: smerovanie na policy@rentulo.com
 
 - Aktuálne smerovanie upozornení: výhradne `policy@rentulo.com` (From, To, Reply-To). Technické alarmy zostávajú na `support@rentulo.com`. Staršie záznamy o doručení do support@ sú historické.
@@ -10,7 +20,7 @@
 - TEST PR #234 (`c6048ca`), 1324/1324 testov PASS, CI a Vercel úspešné. SQL aplikovaný, databázový test PASS, Edge Function `monitor-reservation-notifications` nasadená do TEST.
 - Skutočná testovacia žiadosť prijatá o 09:48 SEČ; e-mail `[TEST] Rentulo - žiadosť o ručné overenie totožnosti` doručený na `support@rentulo.com` o 09:50 SEČ. TEST neodosiela udalosti do produkčného Office. Podrobnosti v HANDOVER.
 
-**Aktuálny technický prehľad: 2. 12. 2026.** Podrobný stav, dôkazy nasadenia, bezpečnostné hranice a zostávajúce kroky sú v [HANDOVER.md](HANDOVER.md). Staršie verzie týchto súborov (august – október 2026) sú historické snímky v Git histórii, **nie aktuálne prevádzkové pokyny**.
+**Základný technický prehľad: 2. 12. 2026 (aktualizácie vyššie).** Podrobný stav, dôkazy nasadenia, bezpečnostné hranice a zostávajúce kroky sú v [HANDOVER.md](HANDOVER.md). Staršie verzie týchto súborov (august – október 2026) sú historické snímky v Git histórii, **nie aktuálne prevádzkové pokyny**.
 
 **Aktualizácia 2. 12. 2026 – Didit, znenie súhlasu a aktuálny stav:** začiatok biometrického súhlasu zjednodušený na „Souhlasím“ / „Súhlasím“ a zodpovedajúce znenia EN/DE/PL. TEST [#227](https://github.com/EBBI-SK/rentulo/pull/227), merge `e8f46e8`; PROD [#228](https://github.com/EBBI-SK/rentulo/pull/228), merge `6088373`; na oboch vetvách 37/37 cielených testov, CI na PR úspešné, Vercel nasadenia po merge READY. České znenie vizuálne potvrdené na rentulo.eu. Bez zmeny rozsahu súhlasu, SQL, Edge Functions alebo identifikačných brán. Podrobnosti v HANDOVER.
 
@@ -39,7 +49,7 @@
 | Oblasť | Platné pravidlo |
 | --- | --- |
 | Ponuka | Minimálna cena **100 CZK za deň**; aspoň jedna fotografia pri aktívnej ponuke. |
-| Poplatok Rentulo | **10 %** z ceny rezervácie, najmenej **70 CZK za rezerváciu**; odpočítava sa z podielu prenajímateľa. Historické sumy sa spätne nemenia. |
+| Poplatok Rentulo | **10 %** z ceny prenájmu, najmenej **70 CZK za rezerváciu**. TEST: pri nových rezerváciách platí nájomca nad rámec ceny prenájmu. PROD zatiaľ: pôvodná provízia sa odpočítava z podielu prenajímateľa. Historický model aj sumy zostávajú zachované. |
 | Rezervácia | Žiadosť → schválenie → Stripe platba → PIN/prevzatie → potvrdené vrátenie. Existujú tiež expirácie, storná, `no_show` a výnimky. |
 | Lehoty | Majiteľ má na rozhodnutie najviac 24 h (najneskôr pred prevzatím). Po neskorom schválení má nájomca na platbu najviac 30 minút, nikdy nie po čase prevzatia. |
 | Bežné storno | Pri nových rezerváciách podľa podmienok V1.0 **viac než 24 h pred dohodnutým prevzatím**, aj pri zaplatenej rezervácii; refund podľa roly a skutočných nevratných Stripe nákladov. |
@@ -78,7 +88,7 @@ npm test
 npm run build
 ```
 
-- `npm test` spúšťa kontrolné testy Node.js. Posledný doložený kompletný beh pri produkčnom balíku hodnotení **12. 11. 2026: 931/931, fail 0**; aktuálny výsledok sa vždy viaže na konkrétny commit.
+- `npm test` spúšťa kontrolné testy Node.js. TEST po PR #244, 13. 12. 2026: **1362/1362, fail 0** na `main` `887f384`; výsledky sa viažu na konkrétny commit a prostredie.
 - `npm run build` štandardne generuje **TEST** do `dist/`. **Nie je dôkazom funkčnosti PROD**.
 - Produkčný build vyžaduje `RENTULO_DEPLOY_TARGET=prod`, `RENTULO_SUPABASE_URL` a `RENTULO_SUPABASE_PUBLISHABLE_KEY` z výslovne schváleného produkčného prostredia. Tajné hodnoty sa nikdy nedávajú do Gitu ani do chatu.
 - Build **neaplikuje SQL migrácie ani nenasadzuje Edge Functions**. Na to existujú samostatné schválené release kroky.
@@ -89,7 +99,7 @@ npm run build
 
 ## Ďalšie dôležité dokumenty
 
-- [HANDOVER.md](HANDOVER.md) – **aktuálny stav s doplnením k 2. 12. 2026**, čo je hotové, čo ostáva, presné prevádzkové pravidlá a dôkazy.
+- [HANDOVER.md](HANDOVER.md) – **aktuálny stav s doplnením k 13. 12. 2026**, čo je hotové, čo ostáva, presné prevádzkové pravidlá a dôkazy.
 - [Nasadenie hodnotení do PROD](docs/PLATFORM_REVIEWS_V1_PROD.md) – pôvodný release runbook; kroky „pred nasadením“ sú už **historicky vykonané** 12. 11. 2026.
 - [SEO 19A–19C PROD](docs/SEO_19_PROD_RELEASE_20261110.md) – zdrojový release plán; 19D je samostatný launch krok.
 - [POHODA provízie](docs/POHODA_PROVIZIE_TEST.md) – metodika exportu a výnimky, najmä ECB a potvrdené vrátenie.
