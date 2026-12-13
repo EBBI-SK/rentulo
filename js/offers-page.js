@@ -2036,6 +2036,10 @@ return `<p class="request-note success">${offersTranslate("offers.note.pickedUp"
         }
       }
 
+      if (RentuloHandoverProtocol.canPrint(reservation, ownerCurrentUser?.id)) {
+        actions.push(`<button class="small-button light" type="button" data-offers-action="print-handover-protocol" data-reservation-id="${escapeHtml(reservationId)}">${escapeHtml(RentuloHandoverProtocol.label(window.getRentuloLanguage()))}</button>`);
+      }
+
       const extension = activeOwnerExtension(reservation);
       if (extension) {
         if (extension.status === "pending") {
@@ -2532,6 +2536,14 @@ return [
           case "report-return-missing":
             await reportReservationNotReturned(reservationId);
             break;
+          case "print-handover-protocol": {
+            const reservation = ownerReservations.find(item => String(item.id) === String(reservationId));
+            if (RentuloHandoverProtocol.canPrint(reservation, ownerCurrentUser?.id)) {
+              const offer = ownerOffers.find(item => item.id === reservation.offerId);
+              RentuloHandoverProtocol.open({ ...reservation, offerNumber: reservation.offerNumber || offer?.offerNumber }, ownerCurrentUser.id, window.getRentuloLanguage());
+            }
+            break;
+          }
           case "toggle-request-detail":
             toggleRequestDetail(reservationId, actionButton);
             break;
