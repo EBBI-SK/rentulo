@@ -78,7 +78,7 @@ test("create and edit listing forms reject prices below 100 CZK", () => {
   );
 });
 
-test("owner-side fee fallback applies the 10 percent or 70 CZK minimum rule", () => {
+test("owner-side uses stored fee and payout without recomputation", () => {
   const source = read("js/offers-page.js");
 
   assert.match(source, /const PLATFORM_FEE_PERCENT = 10;/);
@@ -90,7 +90,7 @@ test("owner-side fee fallback applies the 10 percent or 70 CZK minimum rule", ()
   );
   assert.match(
     source,
-    /reservation\.platformFeeAmount \|\| calculatePlatformFee\(price\)/
+    /const platformFee = reservation\.platformFeeAmount;/
   );
 });
 
@@ -163,6 +163,6 @@ test("existing create and edit price fields explain commission in all five langu
   const reservationStart = owner.indexOf("function renderRequest(reservation)");
   const reservationEnd = owner.indexOf("function toggleRequestDetail(", reservationStart);
   const row = owner.slice(reservationStart, reservationEnd);
-  assert.doesNotMatch(row, /owner-reservation-payout-label|ownerPayout|platformFee/);
+  assert.match(row, /reservation\.feePayer === "renter" \? reservation\.ownerPayout : reservation\.totalPrice/);
   assert.match(row, /renderReservationContactBlock\(reservation\)/);
 });

@@ -556,6 +556,7 @@
         expiryReason: row.expiry_reason || "",
         days: Number(row.total_days || row.days || 0),
         totalPrice: Number(row.total_price || 0),
+        feePayer: row.fee_payer || null,
 
         platformFeePercent: Number(row.platform_fee_percent || PLATFORM_FEE_PERCENT),
         platformFeeAmount: Number(row.platform_fee_amount || 0),
@@ -2075,9 +2076,9 @@ return `<p class="request-note success">${offersTranslate("offers.note.pickedUp"
     }
     function renderRequestDetailContent(reservation, status) {
       const price = reservation.totalPrice;
-      const platformFee = reservation.platformFeeAmount || calculatePlatformFee(price);
-      const ownerPayout = reservation.ownerPayout || price - platformFee;
-      const minimumFeeNote = isMinimumPlatformFeeApplied(price, platformFee, reservation.platformFeePercent)
+      const platformFee = reservation.platformFeeAmount;
+      const ownerPayout = reservation.ownerPayout;
+      const minimumFeeNote = isMinimumPlatformFeeApplied(reservation.feePayer === "renter" ? ownerPayout : price, platformFee, reservation.platformFeePercent)
         ? `<small class="owner-fee-minimum-note">(${escapeHtml(offersTranslate("offers.detail.minimumFee", "minimální provize"))})</small>`
         : "";
 
@@ -2089,9 +2090,9 @@ return `<p class="request-note success">${offersTranslate("offers.note.pickedUp"
               <strong>${escapeHtml(formatOffersMoney(price))}</strong>
             </span>
             <span class="owner-payment-item">
-              <span>${offersTranslate("offers.detail.fee", "Provize Rentulo")}</span>
+              <span>${reservation.feePayer === "renter" ? offersTranslate("detail.serviceFee", "Servisní poplatek Rentulo") : offersTranslate("offers.detail.fee", "Provize Rentulo")}</span>
               <strong>${escapeHtml(formatOffersMoney(platformFee))}</strong>
-              ${minimumFeeNote}
+              ${reservation.feePayer === "renter" ? "" : minimumFeeNote}
             </span>
             <span class="owner-payment-item">
               <span>${offersTranslate("offers.detail.ownerReceives", "Vy dostanete")}</span>
@@ -2164,7 +2165,7 @@ return `<p class="request-note success">${offersTranslate("offers.note.pickedUp"
                   activeExtension.status === "pending" ? "ownerPending" : "ownerApproved"
                 ) : "Prodloužení pronájmu"
               )} ${escapeHtml(formatOffersDate(activeExtension.new_end_date))}
-                  · ${escapeHtml(formatOffersMoney(activeExtension.amount_total))}</small>` : ""}
+                  · ${escapeHtml(formatOffersMoney(reservation.feePayer === "renter" ? activeExtension.owner_payout : activeExtension.amount_total))}</small>` : ""}
             </div>
 
             <div class="request-date">
@@ -2172,7 +2173,7 @@ return `<p class="request-note success">${offersTranslate("offers.note.pickedUp"
               ${reservation.pickupTime ? `<small class="owner-pickup-time">${escapeHtml(offersTranslate("reservations.pickupTimeShort", "Převzetí"))}: ${escapeHtml(String(reservation.pickupTime).slice(0, 5))}</small>` : ""}
             </div>
 
-            <div class="owner-reservation-price"><strong>${escapeHtml(formatOffersMoney(reservation.totalPrice))}</strong></div>
+            <div class="owner-reservation-price">${reservation.feePayer === "renter" ? `<small>${escapeHtml(offersTranslate("offers.detail.ownerReceives", "Vy dostanete"))}</small>` : ""}<strong>${escapeHtml(formatOffersMoney(reservation.feePayer === "renter" ? reservation.ownerPayout : reservation.totalPrice))}</strong></div>
             <span class="request-status ${getRequestStatusClass(status)}">${escapeHtml(statusText)}</span>
 
             <div class="row-actions">

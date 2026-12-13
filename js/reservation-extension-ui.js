@@ -88,6 +88,15 @@
     const timestamp = Date.UTC(+match[1], +match[2]-1, +match[3]+1);
     return new Date(timestamp).toISOString().slice(0,10);
   }
+  // Older reservation RPCs need not expose fee_payer: the immutable base
+  // amounts distinguish the two models without recalculating any charge.
+  function isRenterFee(reservation) {
+    if (reservation.feePayer === "renter") return true;
+    if (reservation.feePayer === "owner") return false;
+    const rental = Number(reservation.days || reservation.totalDays) * Number(reservation.pricePerDay);
+    const fee = Number(reservation.platformFeeAmount);
+    return rental > 0 && fee > 0 && Number(reservation.ownerPayout) === rental && Number(reservation.totalPrice) === rental + fee;
+  }
   function attachPaidExtensions(reservations, extensions) {
     const byReservation = new Map();
     extensions.forEach(function (extension) {
@@ -104,6 +113,7 @@
       const baseDays = Number(reservation.totalDays || reservation.days || 0);
       return Object.assign(reservation, {
         extensions: list,
+        feePayer: isRenterFee(reservation) ? "renter" : "owner",
         days: baseDays + extraDays,
         totalDays: baseDays + extraDays,
         totalPrice: Number(reservation.totalPrice || 0) + paid.reduce(function (n,e) { return n + Number(e.amount_total); },0),
@@ -112,6 +122,6 @@
       });
     });
   }
-  root.RentuloReservationExtensions = { t, nextDate, attachPaidExtensions };
-  if (typeof module !== "undefined") module.exports = { t, nextDate, attachPaidExtensions };
+  root.RentuloReservationExtensions = { t, nextDate, attachPaidExtensions, isRenterFee };
+  if (typeof module !== "undefined") module.exports = { t, nextDate, attachPaidExtensions, isRenterFee };
 })(typeof window !== "undefined" ? window : globalThis);
