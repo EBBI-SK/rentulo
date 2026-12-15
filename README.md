@@ -1,5 +1,12 @@
 # Rentulo
 
+## 15. 12. 2026 – Stabilné prvé vykreslenie webu: TEST aj PROD nasadené
+
+- Web sa pri prvom načítaní zobrazí až po vyhodnotení prihlásenia a inicializácii zvoleného jazyka (CZ/SK/EN/DE/PL). Vyhľadávanie a detail ponuky čakajú aj na prvé použiteľné dáta; pri pomalej odpovedi sa zobrazí lokalizovaný stav načítavania. Aktualizácia počtu notifikácií už neprekresľuje celé menu.
+- TEST `main`: PR #251, #252, #253, #255; posledný aplikačný merge `cade890`, **1404/1404** lokálnych testov PASS, TEST build a CI úspešné, rentulo.eu READY. PROD `production`: PR #254 a #256; posledný aplikačný merge `bcf28de`, **1282/1282** lokálnych testov PASS, CI a Vercel PROD úspešné, rentulo.com READY.
+- Zachované existujúce HTML/CSS/JS, SEO serverové náhľady a oddelenie prostredí. Bez zmien SQL, Edge Functions, platieb, pravidiel prenájmu alebo mobilnej aplikácie. Žiadne nové produkčné účty ani rezervácie. Overené nasadené skripty a HTTP dostupnosť; vizuálna kontrola poslednej verzie v živej prihlásenej relácii PROD zatiaľ nie je potvrdená.
+- Podrobnosti, hranice overenia a postup pre ďalšie úpravy sú v [HANDOVER.md](HANDOVER.md). Dátumy a commity nižšie označujú staršie míľniky, nie aktuálny stav nasadenia. Produkčný servisný poplatok, protokoly a OP 1.1 už boli nasadené 13. 12. v PR #249; dnešná oprava ich nemení.
+
 ## 13. 12. 2026 – Servisný poplatok nájomcu a protokoly: TEST overený
 
 - TEST (`rentulo.eu`, `main`): nová rezervácia = cena prenájmu + servisný poplatok nájomcu **10 % z ceny prenájmu, najmenej 70 CZK za rezerváciu**; prenajímateľ dostane celú cenu prenájmu. Pri predĺžení sa poplatok prepočíta z celkovej ceny prenájmu s odpočítaním už účtovaného poplatku; minimum sa neúčtuje znova. Staré rezervácie a ich predĺženia zachovávajú pôvodný model (`fee_payer`).
