@@ -161,11 +161,13 @@ test("every HTML page using auth guard loads navigation first", () => {
 
 // Exercise the real shared initializer and guard with a deliberately pending
 // getUser() request. Only unrelated DOM presentation helpers are stubbed.
-function createNavigationSandbox(page, protectedPage = false) {
+function createNavigationSandbox(page, protectedPage = false, languagePending = false) {
   const trace = [];
   const listeners = new Map();
   const user = { id: "verified-user", email: "test@example.invalid" };
   let finishAuth;
+  let finishLanguage;
+  const initialLanguage = languagePending ? new Promise(resolve => { finishLanguage = resolve; }) : undefined;
   let authCalls = 0;
   let authListener;
   let pending = true;
@@ -188,7 +190,8 @@ function createNavigationSandbox(page, protectedPage = false) {
           onAuthStateChange(callback) { authListener = callback; }
         }
       },
-      location: { pathname: `/${page}.html`, search: "?check=1", hash: "#section", replace(url) { trace.push(url); } }
+      rentuloInitialLanguageReady: initialLanguage,
+      location: { pathname: `/${page}.html`, search: "?check=1", hash: "#section", replace(url) { trace.push(url); }, reload() { trace.push("reload"); } }
     },
     document: {
       readyState: "loading",
@@ -228,7 +231,7 @@ function createNavigationSandbox(page, protectedPage = false) {
   sandbox.navLanguageControl = () => "";
   sandbox.navPinLink = () => "";
   return {
-    sandbox, user, trace, finishAuth,
+    sandbox, user, trace, finishAuth, finishLanguage,
     get pending() { return pending; },
     get calls() { return authCalls; },
     languageChanged() { for (const callback of listeners.get("rentuloLanguageChanged") || []) callback(); },
@@ -311,4 +314,40 @@ test("detail and history do not duplicate shared initial navigation", () => {
     const source = fs.readFileSync(path.join(PROJECT_ROOT, "js", filename), "utf8");
     assert.doesNotMatch(source, /\brenderSharedNavigation\s*\(/, filename);
   }
+});
+
+for (const languageFirst of [true, false]) {
+  test(`initial reveal waits for both verified auth and initial language (${languageFirst ? "language" : "auth"} first)`, async () => {
+    const state = createNavigationSandbox("vysledky", false, true);
+    const initialization = state.sandbox.initializeSharedNavigation();
+    const verify = () => state.finishAuth({ data: { user: state.user }, error: null });
+    const translate = () => { state.languageChanged(); state.finishLanguage(); };
+    if (languageFirst) translate(); else verify();
+    await tick();
+    state.sandbox.renderSharedNavigation("vysledky");
+    assert.deepEqual(state.trace, [], "no premature render or reveal when only one prerequisite is ready");
+    assert.equal(state.pending, true);
+    assert.equal(state.calls, 1, "auth verification starts without waiting for the dictionary");
+    if (languageFirst) verify(); else translate();
+    await initialization;
+    assert.deepEqual(state.trace, ["user-menu", "reveal"]);
+    assert.equal(state.pending, false);
+    state.languageChanged();
+    assert.deepEqual(state.trace, ["user-menu", "reveal", "user-menu"], "an intentional later language change still works");
+  });
+}
+
+test("account change during initial language load restarts verification without revealing stale private data", async () => {
+  const state = createNavigationSandbox("nastaveni", true, true);
+  const initialization = state.sandbox.initializeSharedNavigation();
+  state.finishAuth({ data: { user: state.user }, error: null });
+  await tick();
+  state.authEvent("INITIAL_SESSION", null);
+  assert.deepEqual(state.trace, [], "unverified initial session must not override getUser");
+  state.authEvent("SIGNED_OUT", null);
+  state.languageChanged();
+  state.finishLanguage();
+  await initialization;
+  assert.deepEqual(state.trace, ["reload"]);
+  assert.equal(state.pending, true);
 });

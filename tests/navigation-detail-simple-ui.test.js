@@ -29,6 +29,7 @@ function renderHeader(page, loggedIn, detailReturnTo) {
     },
     window: { rentuloAccountNotificationCount: 1 },
     navAuthResolved: true,
+    navInitialRenderReady: true,
     renderSharedBranding() {}, navEnsureLanguageStyles() {},
     navBindGlobalDropdownDismissal() {}, navInjectStyles() {},
     navGetCurrentUser() { return loggedIn ? { id: "owner-1" } : null; },
