@@ -4,6 +4,17 @@
     let resultsGpsLoadState = "idle";
     let resultsNearbyLocation = null;
     let resultsDateRenderId = 0;
+    let resultsInitialContentReady = false;
+    let resultsInitialLoadingVisible = false;
+    let resolveResultsInitialContent;
+    window.rentuloInitialPage = {
+      ready: new Promise(resolve => { resolveResultsInitialContent = resolve; }),
+      showLoading() {
+        if (resultsInitialContentReady) return;
+        resultsInitialLoadingVisible = true;
+        renderEmptyResults("loading");
+      }
+    };
 
     const RESULTS_DATE_COPY = {
       cs: {
@@ -386,8 +397,6 @@
         return [];
       }
 
-      resultsLoadState = "ready";
-
       return Array.isArray(data)
         ? data.map(normalizeSupabaseOffer)
         : [];
@@ -713,7 +722,9 @@ function getOfferPhoto(offer) {
     function renderEmptyResults(type) {
       const content = getEmptyResultsContent(type);
 
-      document.getElementById("resultsList").innerHTML = `
+      const list = document.getElementById("resultsList");
+      list.removeAttribute?.("data-server-preview");
+      list.innerHTML = `
         <div class="empty-results">
           <h2>${escapeHtml(content.title)}</h2>
 
@@ -1289,17 +1300,33 @@ const HOME_CATEGORY_GROUPS = {
       updateResultsFilterLabelsForViewport();
       setupResultsEvents();
 
-      // A server-rendered preview is visible immediately; do not erase it with
-      // a loading placeholder while the browser verifies the live full dataset.
+      // Keep the server images mounted while the hidden initial view is
+      // prepared. The shared visibility gate will show a localized loading
+      // state if the live result cannot be prepared quickly enough.
       const initialList = document.getElementById("resultsList");
       const hasServerPreview = initialList && typeof initialList.getAttribute === "function" &&
         initialList.getAttribute("data-server-preview") === "1";
-      if (!hasServerPreview) renderEmptyResults("loading");
-      else recoverFailedServerPhotos();
+      if (hasServerPreview) recoverFailedServerPhotos();
 
-      resultsOffers = await loadOffersFromSupabase();
-      resultsOffers = await attachPublicGpsLocations(resultsOffers);
-      renderResults();
+      try {
+        resultsOffers = await loadOffersFromSupabase();
+        resultsOffers = await attachPublicGpsLocations(resultsOffers);
+        if (resultsLoadState !== "error") resultsLoadState = "ready";
+        await window.rentuloInitialLanguageReady;
+        applyResultsModeTranslations();
+        updateResultsDateLabels();
+        refreshResultsWhenSummary();
+        updateResultsFilterLabelsForViewport();
+        await renderResults();
+      } catch (error) {
+        console.warn("Nabídky se nepodařilo načíst.", error);
+        resultsLoadState = "error";
+        await window.rentuloInitialLanguageReady;
+        renderEmptyResults("load-error");
+      } finally {
+        resultsInitialContentReady = true;
+        resolveResultsInitialContent();
+      }
 
       // Ratings are supplementary; they must not delay the first offer images.
       try {
@@ -1319,5 +1346,14 @@ const HOME_CATEGORY_GROUPS = {
       updateResultsDateLabels();
       refreshResultsWhenSummary();
       updateResultsFilterLabelsForViewport();
+      // Initial language resolution is already awaited by initialization.
+      // A later language choice remains interactive, including during loading.
+      if (!resultsInitialContentReady) {
+        if (!resultsInitialLoadingVisible) return;
+        if (resultsLoadState === "loading") {
+          renderEmptyResults("loading");
+          return;
+        }
+      }
       renderResults();
     });

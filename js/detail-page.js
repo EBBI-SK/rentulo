@@ -12,6 +12,17 @@
     let currentOffer = null;
     let detailPageState = "idle";
     let detailBookingMessage = "";
+    let detailInitialContentReady = false;
+    let detailInitialLoadingVisible = false;
+    let resolveDetailInitialContent;
+    window.rentuloInitialPage = {
+      ready: new Promise(resolve => { resolveDetailInitialContent = resolve; }),
+      showLoading() {
+        if (detailInitialContentReady) return;
+        detailInitialLoadingVisible = true;
+        renderLoading();
+      }
+    };
 
     const DETAIL_BOOKING_TIME_COPY = {
       cs: {
@@ -497,7 +508,9 @@ function renderDetailImage(offer) {
     }
 
     function renderLoading() {
-      document.getElementById("detailContent").innerHTML = `
+      const content = document.getElementById("detailContent");
+      content.removeAttribute?.("data-server-rendered-offer");
+      content.innerHTML = `
         <div class="message-card">
           <strong>${detailTranslate("detail.loadingTitle")}</strong><br>
           ${detailTranslate("detail.loadingText")}
@@ -506,7 +519,9 @@ function renderDetailImage(offer) {
     }
 
     function renderNotFound() {
-      document.getElementById("detailContent").innerHTML = `
+      const content = document.getElementById("detailContent");
+      content.removeAttribute?.("data-server-rendered-offer");
+      content.innerHTML = `
         <div class="message-card warning">
           <strong>${detailTranslate("detail.notFoundTitle")}</strong><br>
           ${detailTranslate("detail.notFoundText")}
@@ -517,7 +532,9 @@ function renderDetailImage(offer) {
     }
 
     function renderLoadError() {
-      document.getElementById("detailContent").innerHTML = `
+      const content = document.getElementById("detailContent");
+      content.removeAttribute?.("data-server-rendered-offer");
+      content.innerHTML = `
         <div class="message-card warning">
           <strong>${detailTranslate("detail.loadErrorTitle")}</strong><br>
           ${detailTranslate("detail.loadErrorText")}
@@ -856,7 +873,9 @@ const hasGps = offerHasGpsLocation(offer);
         sidebarContent = renderBookingSidebar(price);
       }
 
-      document.getElementById("detailContent").innerHTML = `
+      const detailContent = document.getElementById("detailContent");
+      detailContent.removeAttribute?.("data-server-rendered-offer");
+      detailContent.innerHTML = `
         <div class="detail-layout">
           <section class="detail-main-card">
             <div class="detail-hero">
@@ -1398,23 +1417,17 @@ const hasGps = offerHasGpsLocation(offer);
 
     async function initializeDetailPage() {
       detailPageState = "loading";
-      // Keep the server-rendered public offer visible (and its SEO title intact)
-      // until the interactive reservation view has finished loading.
+      // Keep the public server image and SEO title while the first interactive
+      // view is prepared behind the existing shared visibility gate.
       const hasServerOffer = document.getElementById("detailContent")?.dataset.serverRenderedOffer === "true";
       if (!hasServerOffer) document.title = detailTranslate("detail.documentTitle");
       setupBackLink();
       if (!hasServerOffer) renderLoading();
 
       const offerId = getOfferIdFromUrl();
-
-      if (!offerId) {
-        detailPageState = "notFound";
-        renderNotFound();
-        return;
-      }
-
       try {
-        const offer = await loadOfferFromSupabase(offerId);
+        const offer = offerId ? await loadOfferFromSupabase(offerId) : null;
+        await window.rentuloInitialLanguageReady;
 
         if (!offer) {
           detailPageState = "notFound";
@@ -1422,17 +1435,27 @@ const hasGps = offerHasGpsLocation(offer);
           return;
         }
 
-        detailPageState = "ready";
         await renderDetail(offer);
+        detailPageState = "ready";
         showCanonicalOfferUrl(offer);
       } catch (error) {
         console.error(error);
         detailPageState = "error";
+        await window.rentuloInitialLanguageReady;
         renderLoadError();
+      } finally {
+        detailInitialContentReady = true;
+        resolveDetailInitialContent();
       }
     }
 
     async function rerenderDetailForLanguage() {
+      // The first render already waits for the selected dictionary; do not
+      // discard the public server preview or rebuild the initial detail here.
+      if (!detailInitialContentReady) {
+        if (detailInitialLoadingVisible) renderLoading();
+        return;
+      }
       document.title = detailTranslate("detail.documentTitle");
 
       if (detailPageState === "loading") {

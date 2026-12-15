@@ -191,6 +191,7 @@ function createNavigationSandbox(page, protectedPage = false, languagePending = 
         }
       },
       rentuloInitialLanguageReady: initialLanguage,
+      setTimeout, clearTimeout,
       location: { pathname: `/${page}.html`, search: "?check=1", hash: "#section", replace(url) { trace.push(url); }, reload() { trace.push("reload"); } }
     },
     document: {
@@ -347,6 +348,68 @@ test("account change during initial language load restarts verification without 
   state.authEvent("SIGNED_OUT", null);
   state.languageChanged();
   state.finishLanguage();
+  await initialization;
+  assert.deepEqual(state.trace, ["reload"]);
+  assert.equal(state.pending, true);
+});
+
+
+for (const page of ["vysledky", "detail"]) {
+  test(`${page}: first reveal waits for the dynamic content as well as auth and language`, async () => {
+    const state = createNavigationSandbox(page, false, true);
+    let finishPage;
+    state.sandbox.window.rentuloInitialPage = {
+      ready: new Promise(resolve => { finishPage = resolve; }),
+      showLoading() { assert.fail("Fast content must not show a loading screen"); }
+    };
+    const initialization = state.sandbox.initializeSharedNavigation();
+    state.finishAuth({ data: { user: state.user }, error: null });
+    state.finishLanguage();
+    await tick();
+    assert.equal(state.pending, true);
+    assert.deepEqual(state.trace, []);
+    finishPage();
+    await initialization;
+    assert.deepEqual(state.trace, ["user-menu", "reveal"]);
+  });
+
+  test(`${page}: a slow initial request shows the localized loading view before reveal`, async () => {
+    const state = createNavigationSandbox(page, false, true);
+    let timeout;
+    state.sandbox.window.setTimeout = (callback, delay) => {
+      assert.equal(delay, 2000);
+      timeout = callback;
+      return 1;
+    };
+    state.sandbox.window.clearTimeout = () => {};
+    state.sandbox.window.rentuloInitialPage = {
+      ready: new Promise(() => {}),
+      showLoading() { state.trace.push("localized-loading"); }
+    };
+    const initialization = state.sandbox.initializeSharedNavigation();
+    state.finishAuth({ data: { user: state.user }, error: null });
+    state.finishLanguage();
+    await tick();
+    assert.equal(state.pending, true);
+    timeout();
+    await initialization;
+    assert.deepEqual(state.trace, ["localized-loading", "user-menu", "reveal"]);
+  });
+}
+
+test("account change during initial dynamic content load never reveals stale content", async () => {
+  const state = createNavigationSandbox("detail", false, true);
+  let finishPage;
+  state.sandbox.window.rentuloInitialPage = {
+    ready: new Promise(resolve => { finishPage = resolve; }),
+    showLoading() { assert.fail("Unexpected loading fallback"); }
+  };
+  const initialization = state.sandbox.initializeSharedNavigation();
+  state.finishAuth({ data: { user: state.user }, error: null });
+  state.finishLanguage();
+  await tick();
+  state.authEvent("SIGNED_OUT", null);
+  finishPage();
   await initialization;
   assert.deepEqual(state.trace, ["reload"]);
   assert.equal(state.pending, true);
