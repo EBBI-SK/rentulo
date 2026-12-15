@@ -20,6 +20,7 @@ navEnsureSharedTheme();
 let navVerifiedUser = null;
 let navAuthPromise = null;
 let navAuthResolved = false;
+let navInitialRenderReady = false;
 let navAuthListenerRegistered = false;
 let navPreferredLanguageSaveRunning = false;
 let navPendingPreferredLanguage = null;
@@ -1991,7 +1992,7 @@ function navMobileLogoutControl() {
 }
 
 function renderSharedNavigation(activePage) {
-  if (!navAuthResolved) return;
+  if (!navAuthResolved || !navInitialRenderReady) return;
 
   renderSharedBranding();
   navEnsureLanguageStyles();
@@ -2298,9 +2299,7 @@ async function initializeSharedNavigation() {
     return;
   }
 
-  navRenderCreditFooter(page);
   navEnableFocusInputTracking();
-  navSetupContextBackLinks();
   // Protected pages reuse the same verified-user promise through the existing
   // guard. A rejected guest stays hidden while the guard redirects to login.
   if (document.body.dataset.authRequired === "true") {
@@ -2308,19 +2307,8 @@ async function initializeSharedNavigation() {
   } else {
     await navGetVerifiedUser();
   }
-  renderSharedNavigation(page);
-  document.body.removeAttribute("data-auth-pending");
-  void navRefreshTermsAcceptance(page);
-
   const shouldLoadAccountData = navShouldLoadAccountData(page);
-
-  if (navVerifiedUser && shouldLoadAccountData) {
-    void navLoadProfileSummary(navVerifiedUser);
-  }
-
-  if (shouldLoadAccountData) {
-    void navLoadNotificationCountFromSupabase();
-  }
+  let initialAuthChanged = false;
 
   const supabaseClient = navGetSupabaseClient();
 
@@ -2345,6 +2333,17 @@ async function initializeSharedNavigation() {
 
       navVerifiedUser = nextUser;
       navAuthPromise = Promise.resolve(navVerifiedUser);
+
+      // A real account change while the initial language is loading must not
+      // reveal page data initialized for the previous account. Reinitialize
+      // through the normal verified-user guard instead.
+      if (!navInitialRenderReady) {
+        if (refreshPlan.userChanged) {
+          initialAuthChanged = true;
+          window.location.reload();
+        }
+        return;
+      }
 
       if (refreshPlan.userChanged) {
         if (window.rentuloTermsAcceptance) {
@@ -2382,12 +2381,32 @@ async function initializeSharedNavigation() {
       }
     });
   }
+
+  // The split language runtime resolves only after its initial dictionary
+  // and translations are ready (or a bounded fallback has been selected).
+  // Keep the existing visibility gate until both prerequisites have settled.
+  await window.rentuloInitialLanguageReady;
+  if (initialAuthChanged) return;
+  navRenderCreditFooter(page);
+  navSetupContextBackLinks();
+  navInitialRenderReady = true;
+  renderSharedNavigation(page);
+  document.body.removeAttribute("data-auth-pending");
+  void navRefreshTermsAcceptance(page);
+
+  if (navVerifiedUser && shouldLoadAccountData) {
+    void navLoadProfileSummary(navVerifiedUser);
+  }
+
+  if (shouldLoadAccountData) {
+    void navLoadNotificationCountFromSupabase();
+  }
 }
 
 document.addEventListener("rentuloLanguageChanged", function () {
   const page = document.body.dataset.navigationPage;
 
-  if (page) {
+  if (page && navInitialRenderReady) {
     renderSharedNavigation(page);
     navRenderCreditFooter(page);
   }

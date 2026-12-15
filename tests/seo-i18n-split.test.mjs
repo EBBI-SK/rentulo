@@ -31,6 +31,8 @@ function createRuntime(language = 'cs') {
   const pendingScripts = [];
   const emitted = [];
   const warnings = [];
+  const timers = new Map();
+  let nextTimer = 0;
   const logger = { warn: (...args) => warnings.push(args) };
   const phrase = { dataset: { i18n: 'home.nearbyAction' }, textContent: '' };
   const placeholder = { dataset: { i18nPlaceholder: 'home.searchWhatPlaceholder' }, attributes: {}, setAttribute(key, value) { this.attributes[key] = value; } };
@@ -56,7 +58,7 @@ function createRuntime(language = 'cs') {
     },
     createElement(type) {
       assert.equal(type, 'script');
-      return { onload: null, onerror: null, async: false, src: '' };
+      return { onload: null, onerror: null, async: false, src: '', remove() { this.removed = true; } };
     },
     head: { appendChild(script) { pendingScripts.push(script); } }
   };
@@ -68,7 +70,10 @@ function createRuntime(language = 'cs') {
     constructor(type, init) { this.type = type; this.detail = init.detail; }
   }
   const window = {};
-  const context = createContext({ window, document, localStorage, CustomEvent, console: logger, Promise });
+  const context = createContext({ window, document, localStorage, CustomEvent, console: logger, Promise,
+    setTimeout(callback, delay) { const id = ++nextTimer; timers.set(id, { callback, delay }); return id; },
+    clearTimeout(id) { timers.delete(id); }
+  });
   runInContext(read('js/i18n.js'), context);
   function fireDomReady() {
     document.readyState = 'interactive';
@@ -81,7 +86,14 @@ function createRuntime(language = 'cs') {
     runInContext(read('js/' + script.src.split('/').pop()), context);
     script.onload();
   }
-  return { window, document, state, emitted, warnings, pendingScripts, phrase, placeholder, fireDomReady, deliver };
+  function expireTimers() {
+    for (const [id, timer] of [...timers]) {
+      assert.equal(timer.delay, 8000, 'dictionary waits are bounded');
+      timers.delete(id);
+      timer.callback();
+    }
+  }
+  return { window, document, state, emitted, warnings, pendingScripts, phrase, placeholder, fireDomReady, deliver, expireTimers };
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -180,4 +192,69 @@ test('All five deployment catalogs preserve every original translation key and v
       assert.equal(state.window.rentuloTranslate(key, lang), value, `${lang}: ${key}`);
     }
   }
+});
+
+for (const language of allLanguages.slice(1)) {
+  test(`${language}: initial language readiness follows dictionary and DOM, not their arrival order`, async () => {
+    for (const dictionaryFirst of [false, true]) {
+      const state = createRuntime(language);
+      let ready = false;
+      state.window.rentuloInitialLanguageReady.then(() => { ready = true; });
+      if (dictionaryFirst) state.deliver(); else state.fireDomReady();
+      await flush();
+      assert.equal(ready, false, 'both prerequisites are required');
+      if (dictionaryFirst) state.fireDomReady(); else state.deliver();
+      await state.window.rentuloInitialLanguageReady;
+      assert.equal(ready, true);
+      assert.equal(state.document.documentElement.lang, language);
+      assert.equal(state.window.getRentuloLanguage(), language);
+      assert.equal(state.phrase.textContent, state.window.rentuloTranslate('home.nearbyAction', language));
+      assert.equal(state.placeholder.attributes.placeholder, state.window.rentuloTranslate('home.searchWhatPlaceholder', language));
+      const eventsBefore = state.emitted.filter(e => e.type === 'rentuloLanguageChanged').length;
+      state.window.setRentuloLanguage(language);
+      await flush();
+      assert.equal(state.emitted.filter(e => e.type === 'rentuloLanguageChanged').length, eventsBefore,
+        'the same language must not trigger redundant rendering');
+      assert.equal(state.pendingScripts.length, 0);
+    }
+  });
+}
+
+test('initial dictionary error or timeout settles readiness once, keeps Czech coherent and allows retry', async () => {
+  for (const timeout of [false, true]) {
+    const state = createRuntime('de');
+    state.fireDomReady();
+    const script = state.pendingScripts.shift();
+    if (timeout) state.expireTimers(); else script.onerror();
+    await state.window.rentuloInitialLanguageReady;
+    assert.equal(script.removed, true);
+    assert.equal(state.document.documentElement.lang, 'cs');
+    assert.equal(state.window.getRentuloLanguage(), 'cs');
+    assert.equal(state.state.get('rentuloLanguage'), 'de', 'retain preferred language for a later retry');
+    assert.equal(state.emitted.filter(e => e.type === 'rentuloLanguageChanged').length, 0);
+    assert.equal(state.warnings.length, 1);
+    state.window.setRentuloLanguage('de');
+    state.deliver();
+    await flush();
+    assert.equal(state.window.getRentuloLanguage(), 'de');
+    assert.equal(state.document.documentElement.lang, 'de');
+    assert.equal(state.emitted.filter(e => e.type === 'rentuloLanguageChanged').length, 1);
+  }
+});
+
+test('a newer selection during startup wins without revealing the older language', async () => {
+  const state = createRuntime('de');
+  state.fireDomReady();
+  state.window.setRentuloLanguage('sk');
+  let ready = false;
+  state.window.rentuloInitialLanguageReady.then(() => { ready = true; });
+  state.deliver(0); // Old German payload arrives first.
+  await flush();
+  assert.equal(ready, false);
+  assert.equal(state.window.getRentuloLanguage(), 'cs');
+  state.deliver();
+  await state.window.rentuloInitialLanguageReady;
+  assert.equal(state.document.documentElement.lang, 'sk');
+  assert.equal(state.window.getRentuloLanguage(), 'sk');
+  assert.equal(state.emitted.filter(e => e.type === 'rentuloLanguageChanged').length, 1);
 });
