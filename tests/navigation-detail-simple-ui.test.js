@@ -108,7 +108,8 @@ test("browse listings is first in both desktop and mobile account menus", () => 
     navGetProfileInitials() { return "OW"; },
     navFormatProfileRating() { return "No rating"; },
     navGetAccountNotificationCounts() { return { reservations: 0, offers: 0 }; },
-    navMenuNotificationBadge() { return ""; },
+    navNotificationBadge() { return ""; },
+    navProfileNotificationLabel() { return ""; },
     navProfileText(key) { return key; },
     navTranslate(key, fallback) { return key === "nav.browse" ? "Prohlédnout nabídky" : fallback; }
   };
