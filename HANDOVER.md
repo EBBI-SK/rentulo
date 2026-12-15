@@ -1,5 +1,39 @@
 # Rentulo – HANDOVER
 
+## 15. 12. 2026 – Prvé vykreslenie webu, notifikácie, jazyk, výsledky a detail (TEST/PROD)
+
+**Stav:** cielený webový balík je nasadený na oboch prostrediach. Posledné aplikačné commity (pred dokumentačnou aktualizáciou): TEST `main` `cade89085d9f175ccd2c563afef07dfd5b84d175`, PROD `production` `bcf28dea6fc90a6728ae0747840324ec6a45eb95`. Vercel potvrdil READY a správne priradenie rentulo.eu a rentulo.com. Staršie záznamy o commitoch a stave release nižšie sú historické. Produkčný release servisného poplatku, protokolov a OP 1.1 z 13. 12. (PR #249) zostáva zachovaný.
+
+### Princíp a rozsah zmien
+
+- Problém: pri štarte webu sa mohol krátko zobraziť nesprávny stav navigácie, pôvodný jazyk alebo dočasný náhľad výsledkov/detailu, po ktorom nasledovalo viditeľné prekreslenie.
+- Na 18 existujúcich webových HTML stránkach je inicializačná brána `data-auth-pending` a pravidlo `body[data-auth-pending] { visibility: hidden; }` v existujúcom spoločnom CSS. `js/navigation.js` počká na overenie používateľa a `window.rentuloInitialLanguageReady`; až po inicializácii pripraví navigáciu a odstráni atribút. Zmena identity počas inicializácie sa nesmie prejaviť zobrazením predchádzajúceho účtu. Nejde o novú autentifikáciu ani o bezpečnostnú hranicu: chránené stránky, serverové oprávnenia, RLS a existujúce kontroly zostávajú rozhodujúce. Verejné stránky ostávajú prístupné aj neprihlásenému návštevníkovi.
+- Počty notifikácií sa aktualizujú v existujúcich prvkoch navigácie bez opätovného vytvárania celého menu; zachováva sa otvorené menu a focus. Odpoveď pre predchádzajúcu identitu sa nesmie použiť pre nový účet.
+- `scripts/i18n-runtime.js` poskytuje ukončenie inicializácie jazyka s ohraničeným fallbackom; prvé zobrazenie čaká na zvolený jazyk. Päť existujúcich jazykov ostáva zachovaných. Neskoršia zmena jazyka zostáva funkčná.
+- `js/results-page.js` a `js/detail-page.js` používajú `window.rentuloInitialPage` na koordináciu prvého obsahu s existujúcou bránou. Zachováva sa serverový SEO náhľad a načítavanie obrázkov počas prípravy finálneho obsahu. Po inicializácii autentifikácie a jazyka čaká navigácia na prvý obsah alebo najviac ďalšie dve sekundy, potom zobrazí lokalizovaný stav načítavania. Nie je to dvojsekundový limit celého sieťového načítania. Chyba a chýbajúca ponuka majú vlastné existujúce stavy. Doplnkové hodnotenia majiteľov neblokujú prvé výsledky. Nevytvárať druhý prekryvný inicializačný mechanizmus ani ďalšiu navigáciu.
+- Posledné dva PR menia iba `js/navigation.js`, `js/results-page.js`, `js/detail-page.js` a tri súvisiace testy (`tests/auth-guard-navigation.test.js`, `tests/seo-results-performance.test.mjs`, `tests/seo-offer-page.test.js`). Celá dnešná etapa nemenila databázu, migrácie, Edge Functions, Stripe, právne texty ani mobilnú aplikáciu. Mobilnú vetvu a jej rozpracované zálohy ponechať oddelene. TEST a PROD nezlučovať celé navzájom.
+
+### Dôkazy nasadenia a regresných testov
+
+| Prostredie a rozsah | PR / aplikačný merge | Lokálne testy |
+| --- | --- | --- |
+| TEST – autentifikácia a prvé vykreslenie | #251 / `88cebb6` | 1382/1382 PASS |
+| TEST – notifikácie bez prekresľovania menu | #252 / `970995e` | 1383/1383 PASS |
+| TEST – inicializácia jazyka | #253 / `0381989` | 1392/1392 PASS |
+| PROD – prenos predošlých troch opráv | #254 / `12c7d81` | 1270/1270 PASS |
+| TEST – výsledky a detail | #255 / `cade890` | 1404/1404 PASS |
+| PROD – výsledky a detail | #256 / `bcf28de` | 1282/1282 PASS |
+
+- GitHub CI a obe Vercel Preview kontroly na uvedených PR úspešné. Lokálny TEST build úspešný; finálne produkčné nasadenie overené na Verceli so správnym cieľom `production` (nie lokálnym predvoleným TEST buildom).
+- TEST deployment `dpl_3Q4SpcNsnQ5E2d3EJBX6NUuYekzY`, alias rentulo.eu, READY. PROD deployment `dpl_BaYpVwEd8oR22s4w69raEZ1ce6Bo`, alias rentulo.com, READY. Pri poslednej kontrole boli tri nasadené JS súbory na každom prostredí obsahovo zhodné s príslušnými GitHub verziami.
+- Pred poslednou opravou bolo technicky overených 18 HTML stránok. Po poslednom nasadení HTTP 200 na TEST pre `vysledky.html`, `detail.html` a filtrované výsledky; na PROD pre `/`, `vysledky.html`, `detail.html`, filtrované výsledky, `moje-rezervace.html`, `nastaveni.html`. Prítomnosť brány a načítanie správnych skriptov potvrdené v kontrolovanom rozsahu. HTTP 200 na chránenej HTML stránke nie je dôkaz prístupu k súkromným dátam ani vizuálny end-to-end test.
+- Operátor pred poslednou opravou potvrdil zobrazenie TEST webu po prihlásení a odhlásení. Vizuálne správanie finálnej verzie v živej prihlásenej relácii PROD a pri reálne spomalenom pripojení zatiaľ nebolo priamo potvrdené. Neoznačovať ho za úspešne vykonaný E2E test. Pri najbližšom bežnom používaní cielene sledovať iba prvé zobrazenie výsledkov a detailu, zachovanie jazyka, notifikácie a prepínanie účtu; nevytvárať nové PROD účty ani rezervácie len kvôli tomu. TEST ochranu Vercel nevypínať.
+
+### Dokončenie pracovného postupu
+
+- Aktualizovať existujúce `README.md` a `HANDOVER.md` na oboch vetvách samostatne. Dokumentačný commit bez aplikačných zmien nemení vyššie uvedené výsledky aplikačného release. Po jeho zlúčení synchronizovať lokálne `main` a `production` cez `git pull --ff-only`, ukončiť na `main`. Odstrániť len bezpečne zlúčené lokálne pracovné vetvy po kontrole ich predkov voči správnemu cieľu. Nepoužiť `git clean`, `git reset --hard` ani automatické mazanie či aplikovanie stashov.
+- Priečinok `mobile/`, vetva `mobile-app`, záloha na `fix/web-auth-render-test` a ostatné uložené stashe zostávajú mimo tejto etapy. Nezamieňať web na mobilnom prehliadači s natívnou mobilnou aplikáciou. Žiadne dodatočné SQL ani opakovanie úspešných prenájmov.
+
 ## 13. 12. 2026 – Body 9–10: nový servisný poplatok a protokoly, TEST
 
 **Stav:** praktický test R-000056 uzavretý na rozhodnutie operátora; ďalší celý prenájom sa neopakuje. TEST `rentulo.eu` / `main` `887f384a21d1035f2089a305f479d1de16c07062`, Vercel READY, záverečné lokálne testy **1362/1362, fail 0**. PROD `rentulo.com` / `production` `14e5ef152492f9cadf49a2ab7d03c706afff7dd1` READY, týmto balíkom nezmenený. PR #242 (nový model a protokol), následné opravy platobného potvrdenia a oddelenie protokolov, PR #244 (POHODA texty). Dôkazy vychádzajú z GitHub/Vercel kontrol, operátorových SQL výsledkov, Stripe Sandbox a praktických kontrol UI/e-mailov z 13. 12. Tento záznam má prednosť v rozsahu dnešných zmien pred staršími sekciami; ostatné historické míľniky nie sú novým auditom celého projektu.
