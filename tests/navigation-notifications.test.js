@@ -51,7 +51,7 @@ test("auth transition pages skip account profile and notification loads", () => 
   );
   assert.match(
     source,
-    /if \(shouldLoadAccountData\)[\s\S]*navLoadNotificationCountFromSupabase\(page\)/,
+    /if \(shouldLoadAccountData\)[\s\S]*navLoadNotificationCountFromSupabase\(\)/,
     "notification loading must respect the auth-page guard"
   );
 
@@ -90,7 +90,7 @@ test("red notifications reflect owner approvals and renter payments, not paid re
     { reservation_id: "r4", status: "paid" }
   ];
   let user = { id: "owner", email: "" };
-  let navigationRenders = 0;
+  let badgeRefreshes = 0;
   let extensionFailure = false;
   const sandbox = {
     window: {},
@@ -105,20 +105,21 @@ test("red notifications reflect owner approvals and renter payments, not paid re
     navGetReservationsData: async () => ({ data: allReservations, error: null }),
     navGetUserEmail: (item) => item.email,
     navNormalizeEmail: (value) => String(value || "").toLowerCase(),
-    renderSharedNavigation: () => { navigationRenders += 1; }
+    navRefreshNotificationView: () => { badgeRefreshes += 1; },
+    renderSharedNavigation: () => { assert.fail("notification updates must not rebuild navigation"); }
   };
   vm.createContext(sandbox);
   vm.runInContext("let navNotificationLoadSeq = 0;\n" + source.slice(start, end) + source.slice(loaderStart, loaderEnd) +
     "\nthis.loadNotifications = navLoadNotificationCountFromSupabase;", sandbox);
 
-  await sandbox.loadNotifications("moje-nabidky");
+  await sandbox.loadNotifications();
   assert.equal(sandbox.window.rentuloAccountNotificationCounts.offers, 2,
     "owner sees a new reservation and a new extension, never ongoing paid rentals");
   assert.equal(sandbox.window.rentuloAccountNotificationCounts.reservations, 0,
     "empty emails must not cause a foreign renter's approved booking to count");
 
   user = { id: "renter", email: "renter@example.com" };
-  await sandbox.loadNotifications("moje-rezervace");
+  await sandbox.loadNotifications();
   assert.equal(sandbox.window.rentuloAccountNotificationCounts.offers, 0);
   assert.equal(sandbox.window.rentuloAccountNotificationCounts.reservations, 2,
     "renter sees an unpaid approved reservation and an approved extension supplement");
@@ -126,19 +127,104 @@ test("red notifications reflect owner approvals and renter payments, not paid re
   // Payment confirmation removes the red alerts without any 'mark as read' step.
   allReservations[3].status = "paid";
   extensions[1].status = "paid";
-  await sandbox.loadNotifications("moje-rezervace");
+  await sandbox.loadNotifications();
   assert.equal(sandbox.window.rentuloAccountNotificationCount, 0);
 
   user = { id: "owner", email: "" };
   extensionFailure = true;
-  await sandbox.loadNotifications("moje-nabidky");
+  await sandbox.loadNotifications();
   assert.equal(sandbox.window.rentuloAccountNotificationCount, 1,
     "extension RPC errors must not hide ordinary pending reservation approvals");
-  assert.ok(navigationRenders >= 4);
+  assert.equal(badgeRefreshes, 4);
 });
 
 test("explicit badge refresh invalidates cached reservations", () => {
   const source = navigationSource();
   assert.match(source,
-    /window\.refreshRentuloNotificationBadge = async function \(\) \{[\s\S]*navInvalidateReservationsData\(\);[\s\S]*await navLoadNotificationCountFromSupabase\(activePage\);/);
+    /window\.refreshRentuloNotificationBadge = async function \(\) \{[\s\S]*navInvalidateReservationsData\(\);[\s\S]*await navLoadNotificationCountFromSupabase\(\);/);
+});
+
+test("badge updates preserve both account menus, their links and focus", () => {
+  const vm = require("node:vm");
+  const source = navigationSource();
+  const start = source.indexOf("function navGetAccountNotificationCounts()");
+  const end = source.indexOf("function navProfileControl(notificationCount)", start);
+  assert.ok(start >= 0 && end > start);
+
+  function element(className, profile = false) {
+    let badge = null;
+    let writes = 0;
+    const attributes = new Map(profile ? [["aria-expanded", "true"], ["aria-label", "open"]] : []);
+    const node = {
+      children: [{ identity: "original content" }],
+      querySelector(selector) {
+        assert.equal(selector, "." + className);
+        return badge;
+      },
+      insertAdjacentHTML(position, html) {
+        assert.equal(position, "beforeend");
+        assert.equal(badge, null, "never insert a duplicate badge");
+        assert.match(html, new RegExp(`<span class="${className}" aria-hidden="true">[^<]+</span>`));
+        let value = html.match(/>([^<]+)<\/span>$/)[1];
+        badge = {
+          get textContent() { return value; },
+          set textContent(next) { writes += 1; value = next; },
+          remove() { writes += 1; badge = null; }
+        };
+        writes += 1;
+      },
+      getAttribute(name) { return attributes.get(name) || null; },
+      setAttribute(name, value) { writes += 1; attributes.set(name, value); },
+      set innerHTML(_) { assert.fail("account controls must not be rebuilt"); },
+      get writes() { return writes; },
+      get badge() { return badge; }
+    };
+    return node;
+  }
+
+  const desktop = element("nav-notification-badge", true);
+  const mobile = element("nav-notification-badge", true);
+  const reservations = [element("nav-menu-notification-badge"), element("nav-menu-notification-badge")];
+  const offers = [element("nav-menu-notification-badge"), element("nav-menu-notification-badge")];
+  const nodes = [desktop, mobile, ...reservations, ...offers];
+  const children = nodes.map(node => node.children[0]);
+  let user = { id: "owner" };
+  const document = {
+    activeElement: reservations[0],
+    querySelectorAll(selector) {
+      if (selector === "#sharedProfileButton, .shared-mobile-menu-button.is-profile-trigger") return [desktop, mobile];
+      if (selector === '.nav-profile-menu a[href="moje-rezervace.html"]') return reservations;
+      if (selector === '.nav-profile-menu a[href="moje-nabidky.html"]') return offers;
+      assert.fail("unexpected target " + selector);
+    }
+  };
+  const sandbox = { document, window: {}, navGetCurrentUser: () => user, navProfileText: key => key };
+  vm.createContext(sandbox);
+  vm.runInContext(source.slice(start, end), sandbox);
+  function refresh(reservations, offers) {
+    sandbox.window.rentuloAccountNotificationCounts = { reservations, offers };
+    sandbox.navRefreshNotificationView();
+  }
+  refresh(2, 3);
+  assert.deepEqual(nodes.map(node => node.badge.textContent), ["5", "5", "2", "2", "3", "3"]);
+  const firstBadges = nodes.map(node => node.badge);
+  const firstWrites = nodes.map(node => node.writes);
+  refresh(2, 3);
+  assert.deepEqual(nodes.map(node => node.writes), firstWrites, "unchanged counts must not mutate DOM");
+  refresh(105, 3);
+  assert.deepEqual(nodes.map(node => node.badge.textContent), ["99+", "99+", "99+", "99+", "3", "3"]);
+  nodes.forEach((node, i) => assert.equal(node.badge, firstBadges[i]));
+  for (const profile of [desktop, mobile]) {
+    assert.equal(profile.getAttribute("aria-label"), "open, 108 notifications");
+    assert.equal(profile.getAttribute("aria-expanded"), "true");
+  }
+  refresh(0, 0);
+  assert.ok(nodes.every(node => node.badge === null));
+  assert.equal(desktop.getAttribute("aria-label"), "open");
+  assert.equal(mobile.getAttribute("aria-label"), "open");
+  assert.equal(document.activeElement, reservations[0]);
+  nodes.forEach((node, i) => assert.equal(node.children[0], children[i]));
+  user = null;
+  refresh(2, 3);
+  assert.ok(nodes.every(node => node.badge === null), "guest navigation must not receive account notifications");
 });
