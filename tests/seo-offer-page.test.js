@@ -332,3 +332,72 @@ test('SEO redirects leave current production controls and canonical routes untou
     x.headers?.some(h => h.key === 'X-Robots-Tag' && h.value === 'noindex')));
   assert.equal(simulatedVercelRedirect('https://rentulo.eu/nabidka/' + offerId), null);
 });
+
+
+function createDetailInitialization() {
+  let finishLanguage;
+  let finishOffer;
+  const language = new Promise(resolve => { finishLanguage = resolve; });
+  const offerResponse = new Promise(resolve => { finishOffer = resolve; });
+  const listeners = new Map();
+  const trace = [];
+  const container = { dataset: { serverRenderedOffer: "true" } };
+  const context = {
+    console: { error() {} },
+    window: { rentuloInitialLanguageReady: language },
+    document: {
+      title: 'SEO title',
+      getElementById() { return container; },
+      addEventListener(name, callback) { listeners.set(name, callback); }
+    }
+  };
+  vm.createContext(context);
+  vm.runInContext(readFileSync(path.join(root, 'js/detail-page.js'), 'utf8'), context);
+  Object.assign(context, {
+    setupBackLink() {}, getOfferIdFromUrl: () => offerId,
+    loadOfferFromSupabase: () => offerResponse,
+    renderLoading() { trace.push('loading'); },
+    renderNotFound() { trace.push('not-found'); },
+    renderLoadError() { trace.push('error'); },
+    renderDetail: async () => { trace.push('interactive'); },
+    showCanonicalOfferUrl() { trace.push('canonical'); }
+  });
+  return { context, trace, listeners, finishLanguage, finishOffer };
+}
+
+for (const offerFirst of [true, false]) {
+  test(`initial detail waits for both offer and language (${offerFirst ? 'offer' : 'language'} first) without a language-event rebuild`, async () => {
+    const page = createDetailInitialization();
+    const initialization = vm.runInContext('initializeDetailPage()', page.context);
+    if (offerFirst) page.finishOffer(offer); else page.finishLanguage();
+    page.listeners.get('rentuloLanguageChanged')();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(page.trace, []);
+    assert.equal(page.context.document.title, 'SEO title');
+    if (offerFirst) page.finishLanguage(); else page.finishOffer(offer);
+    await page.context.window.rentuloInitialPage.ready;
+    await initialization;
+    assert.deepEqual(page.trace, ['interactive', 'canonical']);
+  });
+}
+
+test('slow offer detail shows only loading before the final role-aware view', async () => {
+  const page = createDetailInitialization();
+  const initialization = vm.runInContext('initializeDetailPage()', page.context);
+  page.finishLanguage();
+  page.context.window.rentuloInitialPage.showLoading();
+  assert.deepEqual(page.trace, ['loading']);
+  page.finishOffer(offer);
+  await initialization;
+  assert.deepEqual(page.trace, ['loading', 'interactive', 'canonical']);
+});
+
+test('missing offer settles the initial gate in a not-found view', async () => {
+  const page = createDetailInitialization();
+  const initialization = vm.runInContext('initializeDetailPage()', page.context);
+  page.finishLanguage();
+  page.finishOffer(null);
+  await page.context.window.rentuloInitialPage.ready;
+  await initialization;
+  assert.deepEqual(page.trace, ['not-found']);
+});

@@ -2387,6 +2387,33 @@ async function initializeSharedNavigation() {
   // Keep the existing visibility gate until both prerequisites have settled.
   await window.rentuloInitialLanguageReady;
   if (initialAuthChanged) return;
+
+  // Results and offer detail have a public server preview, but their final
+  // view depends on live data, the chosen language and (for detail) the role.
+  // Reuse the same visibility gate rather than reveal that temporary view.
+  // A slow request may show a translated loading state after a short wait;
+  // it must never leave the entire page blank indefinitely.
+  const initialPage = window.rentuloInitialPage;
+  if (initialPage) {
+    let loadingTimer;
+    try {
+      await Promise.race([
+        initialPage.ready,
+        new Promise(resolve => {
+          loadingTimer = window.setTimeout(() => {
+            try {
+              initialPage.showLoading();
+            } finally {
+              resolve();
+            }
+          }, 2000);
+        })
+      ]);
+    } finally {
+      window.clearTimeout(loadingTimer);
+    }
+  }
+  if (initialAuthChanged) return;
   navRenderCreditFooter(page);
   navSetupContextBackLinks();
   navInitialRenderReady = true;
