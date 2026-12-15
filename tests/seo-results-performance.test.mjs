@@ -20,7 +20,8 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function createPage(ratingResponse) {
+function createPage(ratingResponse, offerResponse = null) {
+  const listeners = new Map();
   const warnings = [];
   const elements = new Map();
   const element = () => ({
@@ -57,7 +58,7 @@ function createPage(ratingResponse) {
     getSupabaseClient: () => ({
       from(name) {
         if (name === 'public_offers') {
-          return { select() { return { async order() { return { data: offers, error: null }; } }; } };
+          return { select() { return { async order() { return offerResponse ? offerResponse.promise : { data: offers, error: null }; } }; } };
         }
         assert.equal(name, 'user_rating_summary');
         return { select() { return { in() { return ratingResponse.promise; } }; } };
@@ -69,7 +70,7 @@ function createPage(ratingResponse) {
         return elements.get(id);
       },
       querySelector() { return null; },
-      addEventListener() {}
+      addEventListener(name, callback) { listeners.set(name, callback); }
     },
     window: {
       location: { search: '', pathname: '/vysledky.html' },
@@ -79,7 +80,7 @@ function createPage(ratingResponse) {
   };
   vm.createContext(context);
   vm.runInContext(source, context, { filename: 'results-page.js' });
-  return { context, list, elements, warnings };
+  return { context, list, elements, warnings, listeners };
 }
 
 async function startPage(page) {
@@ -138,4 +139,62 @@ test('19C4: failed ratings request does not prevent visible offers and their ima
   assert.match(page.list.innerHTML, /<img src=/);
   assert.equal(page.list.writes, writesBeforeRatings);
   assert.equal(page.warnings.length, 1);
+});
+
+
+test('initial results wait for language and data, ignore the initial language event and reveal once before ratings', async () => {
+  const ratings = deferred();
+  const language = deferred();
+  const response = deferred();
+  const page = createPage(ratings, response);
+  page.context.window.rentuloInitialLanguageReady = language.promise;
+  page.context.window.getRentuloLanguage = () => 'sk';
+  page.context.window.rentuloTranslate = key => ({ 'results.pricePerDay': 'Cena za deň', 'results.viewDetail': 'Zobraziť detail' })[key] || key;
+  const { initialization } = await startPage(page);
+  let ready = false;
+  page.context.window.rentuloInitialPage.ready.then(() => { ready = true; });
+  response.resolve({ data: offers, error: null });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.list.writes, 0);
+  assert.equal(ready, false);
+  page.listeners.get('rentuloLanguageChanged')();
+  assert.equal(page.list.writes, 0);
+  language.resolve();
+  await page.context.window.rentuloInitialPage.ready;
+  assert.equal(page.list.writes, 1);
+  assert.match(page.list.innerHTML, /Cena za deň/);
+  assert.match(page.list.innerHTML, /Zobraziť detail/);
+  ratings.resolve({ data: [], error: null });
+  await initialization;
+  assert.equal(page.list.writes, 1);
+});
+
+test('slow results use a translated loading state and then render the live cards once', async () => {
+  const ratings = deferred();
+  const response = deferred();
+  const page = createPage(ratings, response);
+  page.context.window.getRentuloLanguage = () => 'en';
+  page.context.window.rentuloTranslate = key => ({ 'results.empty.loadingTitle': 'Loading offers...', 'results.viewDetail': 'View detail' })[key] || key;
+  const { initialization } = await startPage(page);
+  page.context.window.rentuloInitialPage.showLoading();
+  assert.match(page.list.innerHTML, /Loading offers/);
+  response.resolve({ data: offers, error: null });
+  await page.context.window.rentuloInitialPage.ready;
+  assert.match(page.list.innerHTML, /View detail/);
+  assert.equal(page.list.writes, 2);
+  ratings.resolve({ data: [], error: null });
+  await initialization;
+  assert.equal(page.list.writes, 2);
+});
+
+test('rejected initial offer request settles the visibility gate with an error view', async () => {
+  const ratings = deferred();
+  const response = deferred();
+  const page = createPage(ratings, response);
+  const { initialization } = await startPage(page);
+  response.reject(new Error('Network failed'));
+  await page.context.window.rentuloInitialPage.ready;
+  assert.match(page.list.innerHTML, /Nabídky se nepodařilo načíst/);
+  await initialization;
+  assert.equal(page.list.writes, 1);
 });
