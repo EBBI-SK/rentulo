@@ -1387,12 +1387,10 @@ function navEnsureMobileMenuButton(nav) {
     const initialsClass = initials.length > 2 ? " is-three-characters" : "";
     const storedNotificationCount = Number(window.rentuloAccountNotificationCount);
     const notificationCount = Number.isFinite(storedNotificationCount) ? storedNotificationCount : 0;
-    const badge = notificationCount > 0
-      ? `<span class="nav-notification-badge" aria-hidden="true">${notificationCount > 99 ? "99+" : notificationCount}</span>`
-      : "";
+    const badge = navNotificationBadge(notificationCount, "nav-notification-badge");
 
     button.classList.add("is-profile-trigger");
-    button.setAttribute("aria-label", navProfileText("open"));
+    button.setAttribute("aria-label", navProfileNotificationLabel(notificationCount));
     button.innerHTML = `
       <span class="nav-profile-button-initials${initialsClass}" id="sharedMobileProfileInitials" aria-hidden="true">${navEscapeHtml(initials)}</span>
       <span class="nav-profile-chevron" aria-hidden="true">⌄</span>
@@ -1539,7 +1537,7 @@ async function navLogoutUser() {
   window.location.href = "index.html";
 }
 
-async function navLoadNotificationCountFromSupabase(activePage) {
+async function navLoadNotificationCountFromSupabase() {
   const currentUser = navGetCurrentUser();
   const supabaseClient = navGetSupabaseClient();
 
@@ -1620,7 +1618,7 @@ async function navLoadNotificationCountFromSupabase(activePage) {
       offers: offersNotificationCount
     };
     window.rentuloAccountNotificationCount = notificationCount;
-    renderSharedNavigation(activePage);
+    navRefreshNotificationView();
   } catch (error) {
     console.warn("Počet upozornění se nepodařilo načíst.", error);
   }
@@ -1733,7 +1731,7 @@ window.refreshRentuloNotificationBadge = async function () {
 
   // The caller expects a current count after a payment or status change.
   navInvalidateReservationsData();
-  await navLoadNotificationCountFromSupabase(activePage);
+  await navLoadNotificationCountFromSupabase();
 };
 
 function navCloseProfileMenu() {
@@ -1810,23 +1808,52 @@ function navGetAccountNotificationCounts() {
   };
 }
 
-function navMenuNotificationBadge(count) {
-  if (!count) {
+function navNotificationBadge(count, className = "nav-menu-notification-badge") {
+  if (!(count > 0)) {
     return "";
   }
 
   const label = count > 99 ? "99+" : String(count);
-  return `<span class="nav-menu-notification-badge" aria-hidden="true">${label}</span>`;
+  return `<span class="${className}" aria-hidden="true">${label}</span>`;
+}
+
+function navProfileNotificationLabel(count) {
+  return navProfileText("open") + (count > 0 ? `, ${count} ${navProfileText("notifications")}` : "");
+}
+
+function navRefreshNotificationView() {
+  if (!navGetCurrentUser()) return;
+
+  const counts = navGetAccountNotificationCounts();
+  const total = counts.reservations + counts.offers;
+  const targets = [
+    ["#sharedProfileButton, .shared-mobile-menu-button.is-profile-trigger", total, "nav-notification-badge"],
+    ['.nav-profile-menu a[href="moje-rezervace.html"]', counts.reservations, "nav-menu-notification-badge"],
+    ['.nav-profile-menu a[href="moje-nabidky.html"]', counts.offers, "nav-menu-notification-badge"]
+  ];
+
+  for (const [selector, count, className] of targets) {
+    document.querySelectorAll(selector).forEach(function (element) {
+      const badge = element.querySelector("." + className);
+      if (count === 0) {
+        if (badge) badge.remove();
+      } else if (!badge) {
+        element.insertAdjacentHTML("beforeend", navNotificationBadge(count, className));
+      } else {
+        const label = count > 99 ? "99+" : String(count);
+        if (badge.textContent !== label) badge.textContent = label;
+      }
+
+      if (className === "nav-notification-badge") {
+        const label = navProfileNotificationLabel(count);
+        if (element.getAttribute("aria-label") !== label) element.setAttribute("aria-label", label);
+      }
+    });
+  }
 }
 
 function navProfileControl(notificationCount) {
-  const badge = notificationCount > 0
-    ? `<span class="nav-notification-badge" aria-hidden="true">${notificationCount > 99 ? "99+" : notificationCount}</span>`
-    : "";
-
-  const notificationLabel = notificationCount > 0
-    ? `, ${notificationCount} ${navProfileText("notifications")}`
-    : "";
+  const badge = navNotificationBadge(notificationCount, "nav-notification-badge");
 
   const summary = navEnsureProfileSummary(navGetCurrentUser());
   const profileName = navEscapeHtml(summary.name);
@@ -1843,7 +1870,7 @@ function navProfileControl(notificationCount) {
         type="button"
         id="sharedProfileButton"
         class="nav-profile-button"
-        aria-label="${navProfileText("open")}${notificationLabel}"
+        aria-label="${navProfileNotificationLabel(notificationCount)}"
         aria-haspopup="true"
         aria-expanded="false"
         aria-controls="sharedProfileMenu"
@@ -1870,11 +1897,11 @@ function navProfileControl(notificationCount) {
         <a href="vysledky.html" role="menuitem">${navEscapeHtml(navTranslate("nav.browse", "Prohlédnout nabídky"))}</a>
         <a href="moje-rezervace.html" role="menuitem">
           <span>${navProfileText("reservations")}</span>
-          ${navMenuNotificationBadge(accountNotificationCounts.reservations)}
+          ${navNotificationBadge(accountNotificationCounts.reservations)}
         </a>
         <a href="moje-nabidky.html" role="menuitem">
           <span>${navProfileText("offers")}</span>
-          ${navMenuNotificationBadge(accountNotificationCounts.offers)}
+          ${navNotificationBadge(accountNotificationCounts.offers)}
         </a>
         <a href="historie.html" role="menuitem">${navProfileText("history")}</a>
         <a href="nastaveni.html" role="menuitem">${navProfileText("settings")}</a>
@@ -1941,11 +1968,11 @@ function navMobileAccountMenu() {
       <a href="vysledky.html">${navEscapeHtml(navTranslate("nav.browse", "Prohlédnout nabídky"))}</a>
       <a href="moje-rezervace.html">
         <span>${navProfileText("reservations")}</span>
-        ${navMenuNotificationBadge(accountNotificationCounts.reservations)}
+        ${navNotificationBadge(accountNotificationCounts.reservations)}
       </a>
       <a href="moje-nabidky.html">
         <span>${navProfileText("offers")}</span>
-        ${navMenuNotificationBadge(accountNotificationCounts.offers)}
+        ${navNotificationBadge(accountNotificationCounts.offers)}
       </a>
       <a href="historie.html">${navProfileText("history")}</a>
       <a href="nastaveni.html">${navProfileText("settings")}</a>
@@ -2292,7 +2319,7 @@ async function initializeSharedNavigation() {
   }
 
   if (shouldLoadAccountData) {
-    void navLoadNotificationCountFromSupabase(page);
+    void navLoadNotificationCountFromSupabase();
   }
 
   const supabaseClient = navGetSupabaseClient();
@@ -2350,7 +2377,7 @@ async function initializeSharedNavigation() {
         }
 
         if (refreshPlan.refreshNotifications) {
-          void navLoadNotificationCountFromSupabase(page);
+          void navLoadNotificationCountFromSupabase();
         }
       }
     });
