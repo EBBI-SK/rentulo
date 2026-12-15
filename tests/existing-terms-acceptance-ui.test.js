@@ -179,7 +179,9 @@ test('shared navigation loads the UI only in TEST and never awaits RPC inside au
   const ui = fs.readFileSync(path.join(__dirname, '../js/terms-acceptance.js'), 'utf8');
   assert.match(nav, /RENTULO_DEPLOY_TARGET !== "test"\) return;/);
   assert.match(nav, /script\.src = "js\/terms-acceptance\.js";/);
-  assert.match(nav, /await navGetVerifiedUser\(\);\s*renderSharedNavigation\(page\);\s*void navRefreshTermsAcceptance\(page\);/);
+  const init = nav.slice(nav.indexOf('async function initializeSharedNavigation()'), nav.indexOf('document.addEventListener("rentuloLanguageChanged"'));
+  assert.match(init, /if \(document\.body\.dataset\.authRequired === "true"\) \{\s*if \(!window\.rentuloAuthGuard \|\| !await window\.rentuloAuthGuard\.requireUser\(\)\) return;\s*\} else \{\s*await navGetVerifiedUser\(\);\s*\}/);
+  assert.match(init, /renderSharedNavigation\(page\);\s*document\.body\.removeAttribute\("data-auth-pending"\);\s*void navRefreshTermsAcceptance\(page\);/);
   assert.match(nav, /window\.setTimeout\(\(\) => \{ void navRefreshTermsAcceptance\(page\); \}, 0\);/);
   assert.match(ui, /href="obchodni-podminky\.html" target="_blank" rel="noopener noreferrer"/);
   assert.match(ui, /href="ochrana-osobnich-udaju\.html" target="_blank" rel="noopener noreferrer"/);
