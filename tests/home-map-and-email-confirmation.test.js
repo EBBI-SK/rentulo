@@ -156,6 +156,42 @@ test("visitors abroad see a Czech listing when there are offers", () => {
   assert.equal(env.views.length, 1, "Foreign geolocation must not override the Czech offer");
 });
 
+test("changing language preserves the manually chosen map view and open popup nodes", () => {
+  const env = createEnvironment();
+  let markerCount = 0;
+  const marker = { popup: null, open: true,
+    addTo() { return this; },
+    bindPopup(content) { this.popup = content; return this; },
+    on() { return this; }
+  };
+  env.window.L.marker = () => { markerCount++; return marker; };
+  env.run(`homeMapLoadState = 'ready';
+    window.clearCount = 0;
+    homeMapLayer = { clearLayers() { window.clearCount++; } };
+    homeMapOffers = [{ id: 'offer-prague', name: 'Pila', city: 'Praha',
+      map_latitude: 50.0755, map_longitude: 14.4378, price_per_day: 100,
+      ratingCount: 0, averageRating: 0 }];
+    renderHomeOffersMap();
+    homeMap.setView([49.2, 16.6], 8);
+  `);
+  const viewCount = env.views.length;
+  const popup = marker.popup;
+  const link = env.elements.find(node => node.className === 'home-map-popup-link');
+  const nodesBefore = env.elements.length;
+  env.window.getRentuloLanguage = () => 'de';
+  env.window.rentuloTranslate = key => ({
+    'home.mapOpenDetail': 'Details ansehen', 'home.featuredDay': 'Tag'
+  })[key] || key;
+  env.document.dispatchEvent({ type: 'rentuloLanguageChanged' });
+  assert.equal(env.views.length, viewCount, 'No setView/fitBounds during translation');
+  assert.equal(env.window.clearCount, 1, 'Only the initial data load clears layers');
+  assert.equal(markerCount, 1);
+  assert.equal(marker.popup, popup);
+  assert.equal(marker.open, true);
+  assert.equal(env.elements.length, nodesBefore);
+  assert.equal(link.textContent, 'Details ansehen');
+});
+
 test("returning from listing detail keeps the stored map view and bypasses geolocation", () => {
   const env = createEnvironment("", { rentuloHomeMapView: { latitude: 49.8, longitude: 15.5, zoom: 8 } });
   env.run("centerHomeMapOnVisitor();");

@@ -1,4 +1,20 @@
-document.addEventListener("DOMContentLoaded", function () {
+let homeInitialContentReady = false;
+let homeMapInitialSettled = false;
+let homeReviewsInitialSettled = false;
+let resolveHomeInitialContent;
+const homeReservedSections = new Set();
+window.rentuloInitialPage = {
+  ready: new Promise(resolve => { resolveHomeInitialContent = resolve; }),
+  showLoading() {
+    if (homeInitialContentReady) return;
+    if (!homeMapInitialSettled) reserveHomeInitialSection("homeMapPreviews");
+    if (!homeReviewsInitialSettled) reserveHomeInitialSection("homePlatformReviews");
+  }
+};
+
+document.addEventListener("DOMContentLoaded", initializeHomePage);
+
+async function initializeHomePage() {
   showHomeEmailChangeConfirmationNotice();
   clearLegacyStoredVisitorLocation();
   setupHomeSearch();
@@ -7,13 +23,33 @@ document.addEventListener("DOMContentLoaded", function () {
   applyHomeDynamicTranslations();
   initializeHomeMap();
   centerHomeMapOnVisitor();
-  loadHomeMapOffers();
-  loadHomePlatformReviewSummary();
-});
+  try {
+    await Promise.all([
+      loadHomeMapOffers().catch(function (error) {
+        console.warn("Mapa nabídek se nepodařila načíst.", error);
+        showHomeMapError();
+      }).finally(function () {
+        homeMapInitialSettled = true;
+        renderHomeMapPreviews();
+      }),
+      loadHomePlatformReviewSummary().finally(function () {
+        homeReviewsInitialSettled = true;
+        renderHomePlatformReviewSummary();
+      }),
+      window.rentuloInitialLanguageReady
+    ]);
+  } finally {
+    homeInitialContentReady = true;
+    resolveHomeInitialContent();
+    // Review content can change the map's available space while the page is
+    // still hidden. Measure it again after the complete first layout exists.
+    window.setTimeout(function () { if (homeMap) homeMap.invalidateSize(); }, 0);
+  }
+}
 
 document.addEventListener("rentuloLanguageChanged", function () {
   applyHomeDynamicTranslations();
-  renderHomeOffersMap();
+  translateHomeOffersMap();
   renderHomeMapPreviews();
   renderHomePlatformReviewSummary();
 });
@@ -25,6 +61,36 @@ let homeMapLoadState = "loading";
 let homeVisitorLocation = null;
 let homeMapReturnView = getHomeMapReturnView();
 let homeMapReturnViewPending = Boolean(homeMapReturnView);
+let homePreviewCards = new Map();
+const homeMapPopups = [];
+const homeMapPopupNodes = new WeakMap();
+
+function reserveHomeInitialSection(id) {
+  const section = document.getElementById(id);
+  if (!section) return;
+  homeReservedSections.add(id);
+  section.setAttribute("data-home-initial-reserved", "true");
+  setHomeSectionVisibility(id, false, true);
+}
+
+function setHomeSectionVisibility(id, hasContent, pending = false) {
+  const section = document.getElementById(id);
+  if (!section) return;
+  const reserved = homeReservedSections.has(id);
+  section.hidden = !hasContent && !reserved;
+  if (reserved) {
+    // On the slow-network fallback retain this space even for an empty result;
+    // late optional data must not move the already-visible map or footer.
+    section.setAttribute("data-home-reserved-empty", String(!hasContent));
+    section.setAttribute("aria-busy", String(pending));
+    if (!hasContent) section.setAttribute("aria-hidden", "true");
+    else section.removeAttribute("aria-hidden");
+  }
+}
+
+function setHomeText(element, value) {
+  if (element && element.textContent !== value) element.textContent = value;
+}
 
 function showHomeEmailChangeConfirmationNotice() {
   const notice = document.getElementById("emailChangeNotice");
@@ -689,18 +755,46 @@ function renderHomeMapPreviews() {
   const container = document.getElementById("homeMapPreviews");
   if (!container) return;
 
-  container.replaceChildren();
-  container.hidden = true;
-  if (!homeMap || homeMapLoadState !== "ready") return;
-
-  const bounds = homeMap.getBounds();
-  const latest = homeMapOffers.filter(function (offer) {
+  const bounds = homeMap && homeMap.getBounds();
+  const latest = !bounds || homeMapLoadState !== "ready" ? [] : homeMapOffers.filter(function (offer) {
     return bounds.contains([offer.map_latitude, offer.map_longitude]);
   }).sort(function (a, b) {
     return (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0);
   }).slice(0, 3);
 
-  latest.forEach(function (offer) {
+  const next = new Map();
+  latest.forEach(function (offer, index) {
+    const id = String(offer.id);
+    const entry = homePreviewCards.get(id) || createHomeMapPreview(offer);
+    const photoUrl = offer.photo_url || "";
+    if (entry.photoUrl !== photoUrl) {
+      entry.photo.replaceChildren();
+      if (photoUrl) {
+        const image = document.createElement("img");
+        image.src = photoUrl;
+        image.alt = "";
+        image.loading = "lazy";
+        image.decoding = "async";
+        entry.photo.appendChild(image);
+      } else {
+        entry.photo.textContent = "▦";
+      }
+      entry.photoUrl = photoUrl;
+    }
+    setHomeText(entry.title, offer.name || homeTranslate("home.featuredUnnamed", "Nabídka"));
+    setHomeText(entry.city, offer.city || homeTranslate("home.featuredUnknownCity", "Město neuvedeno"));
+    setHomeText(entry.price, formatMapPrice(offer.price_per_day));
+    next.set(id, entry);
+    if (container.children[index] !== entry.card) {
+      container.insertBefore(entry.card, container.children[index] || null);
+    }
+  });
+  homePreviewCards.forEach(function (entry, id) { if (!next.has(id)) entry.card.remove(); });
+  homePreviewCards = next;
+  setHomeSectionVisibility("homeMapPreviews", latest.length > 0, !homeMapInitialSettled);
+}
+
+function createHomeMapPreview(offer) {
     const card = document.createElement("a");
     card.className = "home-map-preview";
     card.href = "/nabidka/" + encodeURIComponent(offer.id);
@@ -708,34 +802,19 @@ function renderHomeMapPreviews() {
 
     const photo = document.createElement("div");
     photo.className = "home-map-preview-photo";
-    if (offer.photo_url) {
-      const image = document.createElement("img");
-      image.src = offer.photo_url;
-      image.alt = "";
-      image.loading = "lazy";
-      image.decoding = "async";
-      photo.appendChild(image);
-    } else {
-      photo.textContent = "▦";
-      photo.setAttribute("aria-hidden", "true");
-    }
+    photo.setAttribute("aria-hidden", "true");
 
     const copy = document.createElement("div");
     copy.className = "home-map-preview-copy";
     const title = document.createElement("strong");
     title.className = "home-map-preview-title";
-    title.textContent = offer.name || homeTranslate("home.featuredUnnamed", "Nabídka");
     const city = document.createElement("span");
     city.className = "home-map-preview-city";
-    city.textContent = offer.city || homeTranslate("home.featuredUnknownCity", "Město neuvedeno");
     const price = document.createElement("strong");
     price.className = "home-map-preview-price";
-    price.textContent = formatMapPrice(offer.price_per_day);
     copy.append(title, city, price);
     card.append(photo, copy);
-    container.appendChild(card);
-  });
-  container.hidden = latest.length === 0;
+    return { card, photo, title, city, price, photoUrl: null };
 }
 
 function createMapMarkerIcon(count) {
@@ -755,6 +834,17 @@ function formatMapPrice(value) {
   return Number(value || 0).toLocaleString(locale) + " Kč / " + homeTranslate("home.featuredDay", "den");
 }
 
+function getMapPopupRatingText(offer) {
+  if (!(offer.ratingCount > 0)) return homeTranslate("home.featuredNoRating", "Zatím bez hodnocení");
+  const language = typeof window.getRentuloLanguage === "function" ? window.getRentuloLanguage() : "cs";
+  const countText = offer.ratingCount === 1
+    ? homeTranslate("home.featuredRatingOne", "1 hodnocení")
+    : offer.ratingCount + " " + (language === "sk" && new Intl.PluralRules("sk-SK").select(Number(offer.ratingCount)) === "few"
+        ? homeTranslate("home.featuredRatingFew", "hodnotenia")
+        : homeTranslate("home.featuredRatingMany", "hodnocení"));
+  return "★ " + offer.averageRating.toFixed(1) + " · " + countText;
+}
+
 function buildMapPopup(group) {
   const best = group[0];
   const wrapper = document.createElement("div");
@@ -772,28 +862,12 @@ function buildMapPopup(group) {
 
   const rating = document.createElement("span");
   rating.className = "home-map-popup-rating";
-  if (best.ratingCount > 0) {
-    const currentLanguage = typeof window.getRentuloLanguage === "function"
-      ? window.getRentuloLanguage()
-      : "cs";
-    const slovakPluralCategory = currentLanguage === "sk"
-      ? new Intl.PluralRules("sk-SK").select(Number(best.ratingCount))
-      : "";
-    const ratingCountText = best.ratingCount === 1
-      ? homeTranslate("home.featuredRatingOne", "1 hodnocení")
-      : best.ratingCount + " " + (
-          slovakPluralCategory === "few"
-            ? homeTranslate("home.featuredRatingFew", "hodnotenia")
-            : homeTranslate("home.featuredRatingMany", "hodnocení")
-        );
-    rating.textContent = "★ " + best.averageRating.toFixed(1) + " · " + ratingCountText;
-  } else {
-    rating.textContent = homeTranslate("home.featuredNoRating", "Zatím bez hodnocení");
-  }
+  rating.textContent = getMapPopupRatingText(best);
   wrapper.appendChild(rating);
 
+  let more = null;
   if (group.length > 1) {
-    const more = document.createElement("span");
+    more = document.createElement("span");
     more.className = "home-map-popup-more";
     more.textContent = homeTranslate("home.mapMoreOffers", "Další nabídky v tomto okolí") + ": " + (group.length - 1);
     wrapper.appendChild(more);
@@ -808,7 +882,32 @@ function buildMapPopup(group) {
   });
   wrapper.appendChild(link);
 
+  homeMapPopupNodes.set(wrapper, { name, meta, rating, more, link });
   return wrapper;
+}
+
+function translateHomeOffersMap() {
+  const status = document.getElementById("homeMapStatus");
+  const emptyStatus = document.getElementById("homeMapEmptyStatus");
+  if (homeMapLoadState === "loading") {
+    setHomeText(status, homeTranslate("home.mapLoading", "Načítám nabídky do mapy..."));
+  } else if (homeMapLoadState === "error") {
+    setHomeText(status, homeTranslate("home.mapUnavailable", "Mapu se teď nepodařilo načíst. Nabídky zůstávají dostupné ve výsledcích hledání."));
+  }
+  setHomeText(emptyStatus, homeTranslate("home.mapEmpty", "V zobrazené oblasti zatím nejsou žádné nabídky."));
+
+  // Keep markers, open popups and the user's center/zoom. A language choice
+  // changes copy only; it is not another data load or a request to recenter.
+  homeMapPopups.forEach(function ({ group, popup }) {
+    const nodes = homeMapPopupNodes.get(popup);
+    if (!nodes) return;
+    const best = group[0];
+    setHomeText(nodes.name, best.name || homeTranslate("home.featuredUnnamed", "Nabídka"));
+    setHomeText(nodes.meta, (best.city || homeTranslate("home.featuredUnknownCity", "Město neuvedeno")) + " · " + formatMapPrice(best.price_per_day));
+    setHomeText(nodes.rating, getMapPopupRatingText(best));
+    setHomeText(nodes.more, homeTranslate("home.mapMoreOffers", "Další nabídky v tomto okolí") + ": " + (group.length - 1));
+    setHomeText(nodes.link, homeTranslate("home.mapOpenDetail", "Zobrazit detail"));
+  });
 }
 
 function renderHomeOffersMap() {
@@ -836,6 +935,7 @@ function renderHomeOffersMap() {
 
   if (!homeMap || !homeMapLayer) return;
   homeMapLayer.clearLayers();
+  homeMapPopups.length = 0;
 
   if (!homeMapOffers.length) {
     if (status) status.hidden = true;
@@ -873,7 +973,9 @@ function renderHomeOffersMap() {
       { icon: createMapMarkerIcon(group.length) }
     ).addTo(homeMapLayer);
 
-    marker.bindPopup(buildMapPopup(group));
+    const popup = buildMapPopup(group);
+    marker.bindPopup(popup);
+    homeMapPopups.push({ group, popup });
     marker.on("mouseover", function () { marker.openPopup(); });
     bounds.push([best.map_latitude, best.map_longitude]);
   });
@@ -921,25 +1023,26 @@ const homePlatformReviewTexts = {
 function renderHomePlatformReviewSummary() {
   const bar = document.getElementById("homePlatformReviews");
   if (!bar) return;
+  const language = typeof getRentuloLanguage === "function" ? getRentuloLanguage() : "cs";
+  const texts = homePlatformReviewTexts[language] || homePlatformReviewTexts.cs;
+  const locale = { cs: "cs-CZ", sk: "sk-SK", en: "en-GB", de: "de-DE", pl: "pl-PL" }[language] || "cs-CZ";
+  setHomeText(document.getElementById("homePlatformReviewsHeading"), texts.heading);
+  const linkText = document.getElementById("homePlatformReviewsLink").firstChild;
+  if (linkText.textContent !== texts.link + " ") linkText.textContent = texts.link + " ";
+  bar.setAttribute("aria-label", texts.heading);
   const data = homePlatformReviewSummary;
   const count = data ? Number(data.rating_count) : 0;
   const average = data ? Number(data.rating_average) : NaN;
   const name = data && typeof data.latest_name === "string" ? data.latest_name.trim() : "";
   const comment = data && typeof data.latest_comment === "string" ? data.latest_comment.trim() : "";
   if (!Number.isInteger(count) || count <= 0 || !Number.isFinite(average) || !comment || !name) {
-    bar.hidden = true;
+    setHomeSectionVisibility("homePlatformReviews", false, !homeReviewsInitialSettled);
     return;
   }
-  const language = typeof getRentuloLanguage === "function" ? getRentuloLanguage() : "cs";
-  const texts = homePlatformReviewTexts[language] || homePlatformReviewTexts.cs;
-  const locale = { cs: "cs-CZ", sk: "sk-SK", en: "en-GB", de: "de-DE", pl: "pl-PL" }[language] || "cs-CZ";
-  document.getElementById("homePlatformReviewsHeading").textContent = texts.heading;
   document.getElementById("homePlatformReviewsAverage").textContent = average.toLocaleString(locale, {minimumFractionDigits: 1,maximumFractionDigits: 1});
   document.getElementById("homePlatformReviewsCount").textContent = texts.count.replace("{n}", String(count));
   document.getElementById("homePlatformReviewsLatest").textContent = name + ' · „' + comment + '“';
-  document.getElementById("homePlatformReviewsLink").firstChild.textContent = texts.link + " ";
-  bar.setAttribute("aria-label", texts.heading);
-  bar.hidden = false;
+  setHomeSectionVisibility("homePlatformReviews", true);
 }
 
 async function loadHomePlatformReviewSummary() {
