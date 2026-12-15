@@ -1402,7 +1402,6 @@ const hasGps = offerHasGpsLocation(offer);
       // until the interactive reservation view has finished loading.
       const hasServerOffer = document.getElementById("detailContent")?.dataset.serverRenderedOffer === "true";
       if (!hasServerOffer) document.title = detailTranslate("detail.documentTitle");
-      renderSharedNavigation("");
       setupBackLink();
       if (!hasServerOffer) renderLoading();
 

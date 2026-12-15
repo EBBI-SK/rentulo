@@ -19,6 +19,7 @@ navEnsureSharedTheme();
 
 let navVerifiedUser = null;
 let navAuthPromise = null;
+let navAuthResolved = false;
 let navAuthListenerRegistered = false;
 let navPreferredLanguageSaveRunning = false;
 let navPendingPreferredLanguage = null;
@@ -69,7 +70,10 @@ async function navResolveSupabaseUser() {
 
 function navGetVerifiedUser() {
   if (!navAuthPromise) {
-    navAuthPromise = navResolveSupabaseUser();
+    navAuthPromise = navResolveSupabaseUser().then(function (user) {
+      navAuthResolved = true;
+      return user;
+    });
   }
 
   return navAuthPromise;
@@ -1960,6 +1964,8 @@ function navMobileLogoutControl() {
 }
 
 function renderSharedNavigation(activePage) {
+  if (!navAuthResolved) return;
+
   renderSharedBranding();
   navEnsureLanguageStyles();
   navBindGlobalDropdownDismissal();
@@ -2268,8 +2274,15 @@ async function initializeSharedNavigation() {
   navRenderCreditFooter(page);
   navEnableFocusInputTracking();
   navSetupContextBackLinks();
-  await navGetVerifiedUser();
+  // Protected pages reuse the same verified-user promise through the existing
+  // guard. A rejected guest stays hidden while the guard redirects to login.
+  if (document.body.dataset.authRequired === "true") {
+    if (!window.rentuloAuthGuard || !await window.rentuloAuthGuard.requireUser()) return;
+  } else {
+    await navGetVerifiedUser();
+  }
   renderSharedNavigation(page);
+  document.body.removeAttribute("data-auth-pending");
   void navRefreshTermsAcceptance(page);
 
   const shouldLoadAccountData = navShouldLoadAccountData(page);
@@ -2292,6 +2305,10 @@ async function initializeSharedNavigation() {
   ) {
     navAuthListenerRegistered = true;
     supabaseClient.auth.onAuthStateChange(function (event, session) {
+      // INITIAL_SESSION is loaded from storage. It must not replace the result
+      // of the getUser() verification that has already completed above.
+      if (event === "INITIAL_SESSION") return;
+
       const previousUserId = navVerifiedUser && navVerifiedUser.id
         ? String(navVerifiedUser.id)
         : "";
