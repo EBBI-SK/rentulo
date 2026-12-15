@@ -389,6 +389,11 @@
       min-width: 0;
     }
 
+    .results-list[data-results-stale="true"] {
+      pointer-events: none;
+      opacity: .65;
+    }
+
     .result-card {
       display: grid;
       grid-template-columns: 154px minmax(0, 1fr);

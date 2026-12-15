@@ -64,6 +64,7 @@ function loadResults(opts = {}) {
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(root, 'js/results-page.js'), 'utf8'), ctx);
   vm.runInContext('renderOfferCard = (o) => `<article>${o.id}</article>`;', ctx);
+  vm.runInContext('renderResultsCards = (offers) => { document.getElementById("resultsList").innerHTML = offers.map(renderOfferCard).join(""); };', ctx);
   vm.runInContext('updateNearbyBanner = () => {};', ctx);
   vm.runInContext('renderEmptyResults = () => { document.getElementById("resultsList").innerHTML = "NO_MATCH"; };', ctx);
   return { ctx, elements, calls };

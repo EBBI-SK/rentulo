@@ -4,6 +4,8 @@
     let resultsGpsLoadState = "idle";
     let resultsNearbyLocation = null;
     let resultsDateRenderId = 0;
+    let resultsRenderedContentKey = null;
+    let resultsRenderedCards = new Map();
     let resultsInitialContentReady = false;
     let resultsInitialLoadingVisible = false;
     let resolveResultsInitialContent;
@@ -543,7 +545,8 @@
 
       // Update only rating text; rebuilding cards would restart image loads.
       list.querySelectorAll("[data-owner-rating-id]").forEach(function (element) {
-        element.textContent = formatOwnerRating({ ownerId: element.getAttribute("data-owner-rating-id") });
+        const text = formatOwnerRating({ ownerId: element.getAttribute("data-owner-rating-id") });
+        if (element.textContent !== text) element.textContent = text;
       });
     }
 
@@ -723,6 +726,11 @@ function getOfferPhoto(offer) {
       const content = getEmptyResultsContent(type);
 
       const list = document.getElementById("resultsList");
+      setResultsUpdateState("ready");
+      const key = JSON.stringify(["empty", type, content]);
+      if (resultsRenderedContentKey === key) return;
+      resultsRenderedCards.clear();
+      resultsRenderedContentKey = key;
       list.removeAttribute?.("data-server-preview");
       list.innerHTML = `
         <div class="empty-results">
@@ -767,7 +775,7 @@ function getOfferPhoto(offer) {
       const price = getOfferPrice(offer);
 
       return `
-        <article class="result-card">
+        <article class="result-card" data-result-offer-id="${escapeHtml(offerId)}">
           ${renderResultImage(offer, index === 0)}
 
           <div class="result-main">
@@ -1090,6 +1098,89 @@ const HOME_CATEGORY_GROUPS = {
       renderResults();
     }
 
+    function setResultsUpdateState(state) {
+      const list = document.getElementById("resultsList");
+      if (!list) return;
+      const stale = state !== "ready";
+      // Keep the existing layout while availability is checked, but do not let
+      // previously valid dates/actions be mistaken for the new selection.
+      list.inert = stale;
+      list.setAttribute("aria-busy", String(state === "checking"));
+      if (stale) list.setAttribute("data-results-stale", "true");
+      else list.removeAttribute("data-results-stale");
+    }
+
+    function getResultRenderKey(offer) {
+      return JSON.stringify([
+        getOfferId(offer), getOfferName(offer), getOfferCategory(offer),
+        getOfferCity(offer), getOfferPrice(offer), getOfferPhoto(offer),
+        getOfferOwnerId(offer),
+        isNearbySearchMode() ? formatDistance(getOfferDistanceKm(offer)) : "",
+        typeof window.getRentuloLanguage === "function" ? window.getRentuloLanguage() : "cs"
+      ]);
+    }
+
+    function rememberResultsCards(offers) {
+      const list = document.getElementById("resultsList");
+      const cards = [...list.querySelectorAll(".result-card")];
+      resultsRenderedCards = new Map(offers.map(function (offer, index) {
+        const id = String(getOfferId(offer));
+        const node = cards[index];
+        if (node) node.setAttribute("data-result-offer-id", id);
+        return [id, { node, key: getResultRenderKey(offer) }];
+      }));
+      resultsRenderedContentKey = JSON.stringify(offers.map(getResultRenderKey));
+    }
+
+    function renderResultsCards(offers) {
+      const list = document.getElementById("resultsList");
+      const key = JSON.stringify(offers.map(getResultRenderKey));
+      if (resultsRenderedContentKey === key) {
+        updateResultCardAttributes(offers);
+        updateDisplayedOwnerRatings();
+        return;
+      }
+
+      if (!resultsRenderedCards.size) {
+        list.innerHTML = offers.map(renderOfferCard).join("");
+      } else {
+        const keep = new Set();
+        offers.forEach(function (offer, index) {
+          const previous = resultsRenderedCards.get(String(getOfferId(offer)));
+          let card = previous && previous.key === getResultRenderKey(offer) ? previous.node : null;
+          if (!card) {
+            const template = document.createElement("template");
+            template.innerHTML = renderOfferCard(offer, index);
+            card = template.content.firstElementChild;
+          }
+          keep.add(card);
+          if (list.children[index] !== card) list.insertBefore(card, list.children[index] || null);
+        });
+        [...list.children].forEach(card => { if (!keep.has(card)) card.remove(); });
+      }
+      rememberResultsCards(offers);
+      updateResultCardAttributes(offers);
+      updateDisplayedOwnerRatings();
+    }
+
+    function updateResultCardAttributes(offers) {
+      // Dates and list order can change without replacing a card or photo.
+      offers.forEach(function (offer, index) {
+        const card = resultsRenderedCards.get(String(getOfferId(offer)))?.node;
+        const link = card?.querySelector(".result-button");
+        const href = getResultOfferDetailLink(getOfferId(offer));
+        if (link && link.getAttribute("href") !== href) link.setAttribute("href", href);
+        const image = card?.querySelector(".result-image img");
+        if (image) {
+          const loading = index === 0 ? "eager" : "lazy";
+          if (image.getAttribute("loading") !== loading) image.setAttribute("loading", loading);
+          if (index === 0) {
+            if (image.getAttribute("fetchpriority") !== "high") image.setAttribute("fetchpriority", "high");
+          } else image.removeAttribute("fetchpriority");
+        }
+      });
+    }
+
     async function renderResults() {
       // A later filter change must never display an older asynchronous result.
       const requestId = ++resultsDateRenderId;
@@ -1107,7 +1198,7 @@ const HOME_CATEGORY_GROUPS = {
       }
 
       if (dates.error) {
-        list.innerHTML = "";
+        setResultsUpdateState("invalid");
         return;
       }
 
@@ -1134,7 +1225,7 @@ const HOME_CATEGORY_GROUPS = {
       let availableOffers = filteredOffers;
       if (dates.enabled) {
         showResultsDateStatus("checking");
-        list.innerHTML = "";
+        setResultsUpdateState("checking");
         try {
           const allowedIds = await getAvailableOfferIdsForDates(filteredOffers, dates.from, dates.to);
           if (requestId !== resultsDateRenderId) return;
@@ -1144,7 +1235,7 @@ const HOME_CATEGORY_GROUPS = {
           if (requestId !== resultsDateRenderId) return;
           console.warn("Availability search failed.", error);
           showResultsDateStatus("unavailable", true);
-          list.innerHTML = "";
+          setResultsUpdateState("invalid");
           updateNearbyBanner([]);
           return;
         }
@@ -1184,10 +1275,13 @@ const HOME_CATEGORY_GROUPS = {
           const remaining = sortedOffers.slice(serverCards.length)
             .map((offer, index) => renderOfferCard(offer, index + serverCards.length));
           if (remaining.length) list.insertAdjacentHTML("beforeend", remaining.join(""));
+          rememberResultsCards(sortedOffers);
+          setResultsUpdateState("ready");
           return;
         }
       }
-      list.innerHTML = sortedOffers.map(renderOfferCard).join("");
+      renderResultsCards(sortedOffers);
+      setResultsUpdateState("ready");
     }
 
     function getCompactCategoryAllLabel() {
@@ -1217,6 +1311,13 @@ const HOME_CATEGORY_GROUPS = {
 
     function setupResultsEvents() {
       document.addEventListener("error", restoreOriginalResultPhoto, true);
+      document.getElementById("resultsList").addEventListener("click", function (event) {
+        // Also fail closed in a browser without native inert support.
+        if (this.getAttribute("data-results-stale") === "true") {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }, true);
       document.getElementById("results-search-button").addEventListener("click", function () {
         applySearchAndUpdateUrl();
       });
@@ -1261,8 +1362,14 @@ const HOME_CATEGORY_GROUPS = {
           updateResultsDateInputMin();
           refreshResultsWhenSummary();
           const dates = getResultsDateRange();
-          // Do not filter or clear the results while the first date is being chosen.
-          if (dates.error === "both") return;
+          // Keep the cards while the first date is chosen, but invalidate any
+          // older request and prevent its checked dates becoming actionable.
+          if (dates.error === "both") {
+            ++resultsDateRenderId;
+            showResultsDateStatus("both");
+            setResultsUpdateState("invalid");
+            return;
+          }
           applySearchAndUpdateUrl();
           if (picker && dates.enabled && !dates.error) picker.open = false;
         });

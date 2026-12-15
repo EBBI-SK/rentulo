@@ -1,5 +1,34 @@
 # Rentulo – HANDOVER
 
+## 15. 12. 2026 – Oprava šiestich oblastí z následného auditu webu
+
+Tento zdrojový balík dopĺňa prvé dnešné vydanie. Rozsah tvoria uvedené webové chyby, príslušné regresné testy a existujúca dokumentácia. Predchádzajúca sekcia nižšie opisuje staršie nasadenie a jeho vtedajšie výsledky.
+
+### Opravené správanie
+
+| Oblasť | Oprava a zachované správanie |
+| --- | --- |
+| Zmena identity | `navigation.js` pri skutočnom prepnutí účtu skryje starý obsah a obnoví stránku. Odhlásenie v inom tabe vráti používateľa na úvod. `auth-guard.js` zneplatní predchádzajúce overenie vrátane rozbehnutej odpovede. Obnovenie tokenu rovnakého účtu nespúšťa obnovu stránky. Prihlásenie, registrácia a obnova hesla zachovávajú vlastné cieľové presmerovanie. |
+| Čakanie na autentifikáciu | Stav načítavania po 1 s, konečný časový limit overenia 10 s, chyba a tlačidlo opakovania v CZ/SK/EN/DE/PL. Ide o malý blok v existujúcej inicializačnej bráne. Obsah a súkromné formuláre sa pri chybe neodkryjú; neskorá odpoveď po limite sa ignoruje. Opakovanie zachová URL. Verejný režim bez JavaScriptu zostáva zachovaný. |
+| Ponuky | `nabidnout.html` a `edit-nabidka.html` spolu s existujúcimi skriptmi sprístupnia formulár až po dokončení prípravy. Pridanie pripojí foto/submit obsluhy pred sieťovými odpoveďami. Úprava čaká aj na vlastníctvo a zámky ceny. Chyba rezervácií nie je považovaná za potvrdenie, že zámok neexistuje. Opakovaná inicializácia nemení už rozpracovaný formulár. |
+| Rezervácie | Rovnaký vygenerovaný obsah počas overovania Stripe ponechá DOM bez výmeny. Pri skutočnej zmene sa obnovia existujúce otvorené detaily, platný dátum predĺženia, focus a scroll. Akcia odstránená novým serverovým stavom sa neobnoví. Background retry neprepína na načítavací blok, chyba zachová posledný obsah a nemôže potvrdiť platbu zo starých dát. Zvýraznenie odkazu z e-mailu zostane, bez opakovaného posúvania. |
+| Výsledky | Kontrola dostupnosti zachová výšku aj karty; do dokončenia sú neaktuálne odkazy dočasne neprístupné (`inert`, `aria-busy`). Poradie požiadaviek zabraňuje prepísaniu nového filtra starou odpoveďou. Karty sa aktualizujú podľa identity a obsahu, zmena samotného termínu zmení odkaz bez novej fotografie. Existujúci zhodný SEO náhľad ostáva zachovaný. |
+| Úvod a mapa | Zmena jazyka upraví text existujúcich popupov a náhľadov bez vymazania markerov a vycentrovania mapy. Úvod používa rovnaký `rentuloInitialPage` kontrakt ako výsledky/detail/formuláre. Bežné rýchle načítanie pripraví mapu aj hodnotenia pred odhalením. Pomalý fallback vyhradí priestor v existujúcich sekciách, aby neskoré dáta neposúvali obsah. Pri prázdnej/chybovej pomalej odpovedi môže vyhradené prázdne miesto zostať do ďalšej navigácie. |
+
+### Overenie a hranice
+
+- Nové runtime regresie vykonávajú aktuálne aplikačné skripty s riadenými odpoveďami: oneskorenie, zlyhanie, retry, zmena identity, staršia odpoveď po novšej, zachovanie DOM uzlov a používateľovho stavu. Nejde iba o hľadanie reťazcov v zdrojovom kóde.
+- Testy pokrývajú `tests/auth-guard-navigation.test.js`, `tests/offer-form-readiness.test.js`, `tests/reservation-render-stability.test.js`, `tests/home-initial-render.test.js` a existujúce testy výsledkov, mapy, dátumov a SEO. Celá lokálna sada tejto verzie: **1440/1440 PASS, 0 fail, 0 skipped** (TEST). TEST build `node scripts/build-site.mjs` prešiel. Nové regresie sa pridali k pôvodnej sade; samotná dokumentačná úprava aplikačný výsledok nemení.
+- Automatické runtime testy nepotvrdzujú živý prihlásený používateľský scenár ani skutočné vizuálne meranie na iPhone. Tie sa zaznamenajú až po priamom vykonaní. HTTP odpoveď chránenej HTML stránky sama nepotvrdzuje prístup k súkromným dátam.
+- Pri najbližšom bežnom pridávaní ponúk sledovať zachovanie textu a fotografií, otvorenie uloženého detailu, výsledky s termínom a zmenu jazyka/mapy. Nevytvárať ďalšie účty či rezervácie iba kvôli zopakovaniu už overených finančných scenárov.
+
+### Oddelenie prostredí a pokračovanie
+
+- TEST vychádza z `main` `112ef72258eccc303bb2fe1ad8f58ae4e28e9a4e`, PROD z `production` `8861fe846576d8a6c2d772e4d54e2bb4122f8372`. Prenášajú sa iba opravené súbory a testy, nie celá vetva TEST. Produkčná podmienka OP 1.1 aj pevná verzia Supabase CDN zostávajú zachované.
+- Toto vydanie nemení SQL, migrácie, Edge Functions, Stripe výpočty, servisný poplatok, právne znenie ani natívnu mobilnú aplikáciu. Neopakuje sa žiadne SQL z historických sekcií.
+- Nasadenie prechádza pracovnou vetvou, PR, CI a kontrolou Vercel pre príslušný commit. Stav READY sa uzná až po priradení správnej domény ku konkrétnemu nasadeniu. Lokálny predvolený build overuje TEST; produkčné prostredie overuje skutočný Vercel PROD build.
+- Po zlúčení synchronizovať používateľov VS Code cez `git pull --ff-only` na správnej vetve. Nepoužiť `reset --hard`, `git clean` ani mazať/aplikovať stashe. Lokálny `mobile/`, `mobile-app` a existujúce mobilné zálohy ostávajú oddelené.
+
 ## 15. 12. 2026 – Prvé vykreslenie webu, notifikácie, jazyk, výsledky a detail (TEST/PROD)
 
 **Stav:** cielený webový balík je nasadený na oboch prostrediach. Posledné aplikačné commity (pred dokumentačnou aktualizáciou): TEST `main` `cade89085d9f175ccd2c563afef07dfd5b84d175`, PROD `production` `bcf28dea6fc90a6728ae0747840324ec6a45eb95`. Vercel potvrdil READY a správne priradenie rentulo.eu a rentulo.com. Staršie záznamy o commitoch a stave release nižšie sú historické. Produkčný release servisného poplatku, protokolov a OP 1.1 z 13. 12. (PR #249) zostáva zachovaný.

@@ -191,6 +191,7 @@ test('19C4 SSR: client keeps server images on live-data match and replaces them 
       get innerHTML() { return this.html; },
       set innerHTML(value) { this.html = value; this.writes++; },
       getAttribute(name) { return this.attrs[name] ?? null; },
+      setAttribute(name, value) { this.attrs[name] = value; },
       removeAttribute(name) { delete this.attrs[name]; },
       querySelectorAll(selector) {
         if (selector === '[data-server-offer-key]') return serverCards;
