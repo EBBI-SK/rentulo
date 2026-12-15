@@ -13,17 +13,28 @@
     : "js/";
   let languageChangeNumber = 0;
   let contentReady = document.readyState !== "loading";
+  let activeLanguage = DEFAULT_LANGUAGE;
+  let languageRequestPending = false;
+  let resolveInitialLanguage;
+  window.rentuloInitialLanguageReady = new Promise(function (resolve) {
+    resolveInitialLanguage = resolve;
+  });
+  const LANGUAGE_LOAD_TIMEOUT_MS = 8000;
 
   function normalizeLanguage(language) {
     return SUPPORTED_LANGUAGES.includes(language) ? language : DEFAULT_LANGUAGE;
   }
 
-  function getRentuloLanguage() {
+  function readStoredLanguage() {
     try {
       return normalizeLanguage(localStorage.getItem("rentuloLanguage"));
     } catch {
       return DEFAULT_LANGUAGE;
     }
+  }
+
+  function getRentuloLanguage() {
+    return activeLanguage;
   }
 
   function translate(key, language) {
@@ -52,12 +63,27 @@
       const script = document.createElement("script");
       script.src = scriptPrefix + "i18n-" + language + ".js";
       script.async = true;
+      // A stalled resource must not leave the entire page hidden forever.
+      const timer = setTimeout(function () {
+        fail("Rentulo translation dictionary timed out: ");
+      }, LANGUAGE_LOAD_TIMEOUT_MS);
+      function fail(message) {
+        clearTimeout(timer);
+        script.onload = null;
+        script.onerror = null;
+        script.remove();
+        reject(new Error(message + language));
+      }
       script.onload = function () {
-        if (translations[language]) resolve();
-        else reject(new Error("Missing Rentulo translation dictionary: " + language));
+        if (!translations[language]) {
+          fail("Missing Rentulo translation dictionary: ");
+          return;
+        }
+        clearTimeout(timer);
+        resolve();
       };
       script.onerror = function () {
-        reject(new Error("Cannot load Rentulo translation dictionary: " + language));
+        fail("Cannot load Rentulo translation dictionary: ");
       };
       document.head.appendChild(script);
     }).catch(function (error) {
@@ -91,28 +117,50 @@
     }));
   }
 
+  function finishInitialLanguage() {
+    if (contentReady && !languageRequestPending && resolveInitialLanguage) {
+      resolveInitialLanguage();
+      resolveInitialLanguage = null;
+    }
+  }
+
+  function requestLanguage(selected) {
+    const currentChange = ++languageChangeNumber;
+    languageRequestPending = true;
+
+    function finish() {
+      if (currentChange !== languageChangeNumber) return; // A newer choice won.
+      const changed = activeLanguage !== selected;
+      activeLanguage = selected;
+      languageRequestPending = false;
+      if (contentReady && changed) {
+        applyRentuloTranslations(selected);
+        announceLanguage(selected);
+      }
+      finishInitialLanguage();
+    }
+
+    if (translations[selected]) finish();
+    else void loadLanguage(selected).then(finish).catch(function (error) {
+      if (currentChange !== languageChangeNumber) return;
+      languageRequestPending = false;
+      // Keep the available language coherent, but retain the saved choice so
+      // a subsequent visit or explicit selection can retry the failed load.
+      console.warn("Rentulo: language change was not applied.", error);
+      finishInitialLanguage();
+    });
+  }
+
   function setRentuloLanguage(language) {
     const selected = normalizeLanguage(language);
-    const currentChange = ++languageChangeNumber;
-
-    // Keep the existing API behavior: the user's choice is persisted immediately.
-    // The visible language-change event waits until the dictionary is ready.
+    // Persist the choice immediately; the active language changes only once
+    // its dictionary is available. Re-selecting it does not rebuild the UI.
     try {
       localStorage.setItem("rentuloLanguage", selected);
     } catch {
       // Continue without persistence when storage is unavailable.
     }
-
-    function finish() {
-      if (currentChange !== languageChangeNumber) return; // A newer choice won.
-      applyRentuloTranslations(selected);
-      announceLanguage(selected);
-    }
-
-    if (translations[selected]) finish();
-    else void loadLanguage(selected).then(finish).catch(function (error) {
-      console.warn("Rentulo: language change was not applied.", error);
-    });
+    requestLanguage(selected);
   }
 
   window.getRentuloLanguage = getRentuloLanguage;
@@ -120,23 +168,17 @@
   window.applyRentuloTranslations = applyRentuloTranslations;
   window.rentuloTranslate = translate;
 
-  document.addEventListener("DOMContentLoaded", function () {
+  function initializeLanguage() {
     contentReady = true;
     applyRentuloTranslations();
-  });
-
-  const initialLanguage = getRentuloLanguage();
-  if (initialLanguage !== DEFAULT_LANGUAGE) {
-    const initialChange = languageChangeNumber;
-    void loadLanguage(initialLanguage).then(function () {
-      if (initialChange !== languageChangeNumber ||
-          getRentuloLanguage() !== initialLanguage || !contentReady) return;
-      // When loaded before DOMContentLoaded, the normal DOM handler applies it.
-      // When loaded afterwards, refresh all dynamic page components as well.
-      applyRentuloTranslations(initialLanguage);
-      announceLanguage(initialLanguage);
-    }).catch(function (error) {
-      console.warn("Rentulo: using Czech fallback until translations are available.", error);
-    });
+    finishInitialLanguage();
   }
+
+  // Start loading as soon as the runtime executes, in parallel with parsing
+  // the rest of the page and the existing authentication verification.
+  if (!contentReady) {
+    document.addEventListener("DOMContentLoaded", initializeLanguage);
+  }
+  requestLanguage(readStoredLanguage());
+  if (contentReady) initializeLanguage();
 })();

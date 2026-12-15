@@ -244,7 +244,7 @@ test("auth state listener invalidates and reloads account data only when the ref
   );
   assert.match(
     callbackSource,
-    /if \(refreshPlan\.refreshNotifications\) \{[\s\S]*navLoadNotificationCountFromSupabase\(page\)/,
+    /if \(refreshPlan\.refreshNotifications\) \{[\s\S]*navLoadNotificationCountFromSupabase\(\)/,
     "notification loads must be gated by the refresh plan"
   );
 });

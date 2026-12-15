@@ -1085,10 +1085,6 @@ document.addEventListener("click", async function (event) {
 });
 
 document.addEventListener("rentuloLanguageChanged", function () {
-  if (typeof renderSharedNavigation === "function") {
-    renderSharedNavigation("historie");
-  }
-
   if (!historyCurrentUser) return;
 
   if (historyLoadState === "loading") {

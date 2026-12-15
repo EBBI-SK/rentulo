@@ -30,6 +30,12 @@ textarea {
   font-family: inherit;
 }
 
+/* Keep the initial layout out of view until the shared navigation has
+   resolved authentication. Visibility preserves layout for maps and forms. */
+body[data-auth-pending] {
+  visibility: hidden;
+}
+
 /* Mobile/tablet header is shared across the project.
    Keep the brand and shared Menu control on one row even when a page
    does not provide its own mobile header styling. */
