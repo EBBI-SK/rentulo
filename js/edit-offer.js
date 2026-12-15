@@ -6,6 +6,15 @@ let editOfferSelectedPhotoFileName = "";
 let editCurrentOffer = null;
 let editHasBlockingReservation = false;
 let editSaveInProgress = false;
+let editFormLoadState = "loading";
+let editFormLoading = false;
+let resolveEditInitialPage;
+window.rentuloInitialPage = {
+  ready: new Promise(resolve => { resolveEditInitialPage = resolve; }),
+  showLoading() {
+    if (editFormLoadState === "loading") setEditFormLoadState("loading");
+  }
+};
 let editOwnerProfile = {
   street: "",
   city: "",
@@ -32,14 +41,54 @@ function editT(key, fallback) {
   return fallback;
 }
 
+function setEditFormLoadState(state) {
+  editFormLoadState = state;
+  const content = document.getElementById("editOfferContent");
+  const notice = document.getElementById("editOfferLoadState");
+  const text = document.getElementById("editOfferLoadText");
+  const retry = document.getElementById("editOfferLoadRetry");
+  const isError = state === "error";
+  if (content) {
+    content.hidden = state !== "ready";
+    content.setAttribute("aria-busy", state === "loading" ? "true" : "false");
+  }
+  if (notice) {
+    notice.hidden = state === "ready";
+    notice.setAttribute("role", isError ? "alert" : "status");
+  }
+  if (text) {
+    const key = isError ? "editOffer.formLoadFailed" : "detail.loadingTitle";
+    text.dataset.i18n = key;
+    text.textContent = editT(key, isError
+      ? "Formulář pro úpravu nabídky se nepodařilo načíst."
+      : "Načítám detail nabídky...");
+  }
+  if (retry) {
+    retry.hidden = !isError;
+    retry.disabled = state === "loading";
+  }
+}
+
+function finishEditInitialPage() {
+  if (resolveEditInitialPage) {
+    resolveEditInitialPage();
+    resolveEditInitialPage = null;
+  }
+}
+
 document.addEventListener("DOMContentLoaded", async function () {
+  const retry = document.getElementById("editOfferLoadRetry");
+  if (retry) retry.addEventListener("click", async function () {
+    const user = await window.rentuloAuthGuard.requireUser();
+    if (user) await initializeEditOfferPage(user);
+  });
   const supabaseUser = await window.rentuloAuthGuard.requireUser();
 
   if (!supabaseUser) {
     return;
   }
 
-  initializeEditOfferPage(supabaseUser);
+  await initializeEditOfferPage(supabaseUser);
 });
 
 function editShowMessage(message, type = "error", translationKey = "") {
@@ -410,13 +459,8 @@ async function loadEditOwnerProfile(userId) {
     .eq("id", userId)
     .maybeSingle();
 
-  if (error || !profile) {
-    if (error) {
-      console.warn("Profilovou adresu se nepodařilo načíst.", error);
-    }
-
-    return;
-  }
+  if (error) throw error;
+  if (!profile) return;
 
   editOwnerProfile = {
     street: profile.street || "",
@@ -444,7 +488,7 @@ const blockingReservations = Array.isArray(data)
 
   if (error) {
     console.warn(editT("editOffer.reservationCheckFailed", "Nepodařilo se ověřit aktivní rezervace nabídky."), error);
-    return false;
+    throw error;
   }
 
  return blockingReservations.length > 0;
@@ -795,29 +839,31 @@ async function geocodeEditedPickupAddress(supabaseClient, pickupAddress, mustVer
 }
 
 async function initializeEditOfferPage(supabaseUser) {
-  const offerId = getEditToolId();
-
-  if (!offerId) {
-    showEditOfferNotFound();
-    return;
-  }
-
-  const supabaseClient = getSupabaseClient();
-
-  if (!supabaseClient) {
-    editShowTranslatedMessage("editOffer.supabaseMissing", "Služba je dočasně nedostupná. Obnovte stránku.");
-    return;
-  }
-
+  // Keep the existing form hidden until its values, access checks and handlers
+  // are ready. A retry or repeated initialization must never replace user edits.
+  if (editFormLoading || editFormLoadState === "ready") return;
+  editFormLoading = true;
+  setEditFormLoadState("loading");
   try {
+    const offerId = getEditToolId();
+    if (!offerId) {
+      editFormLoadState = "unavailable";
+      showEditOfferNotFound();
+      return;
+    }
+    if (!getSupabaseClient()) {
+      throw new Error("Supabase client unavailable");
+    }
     const offer = await loadOfferFromSupabase(offerId);
 
     if (!offer) {
+      editFormLoadState = "unavailable";
       showEditOfferNotFound();
       return;
     }
 
     if (String(offer.owner_id) !== String(supabaseUser.id)) {
+      editFormLoadState = "unavailable";
       showEditOfferForbidden();
       return;
     }
@@ -831,9 +877,18 @@ async function initializeEditOfferPage(supabaseUser) {
     setupEditOfferPhotoUpload();
     setupEditPickupFields();
     setupEditOfferSave();
+    setEditFormLoadState("ready");
   } catch (error) {
     console.error(error);
-    showEditOfferNotFound();
+    if (error && error.code === "PGRST116") {
+      editFormLoadState = "unavailable";
+      showEditOfferNotFound();
+    } else {
+      setEditFormLoadState("error");
+    }
+  } finally {
+    editFormLoading = false;
+    finishEditInitialPage();
   }
 }
 
@@ -1105,6 +1160,7 @@ function setupEditOfferSave() {
 }
 
 function refreshEditOfferDynamicTranslations() {
+  if (editFormLoadState !== "unavailable") setEditFormLoadState(editFormLoadState);
   if (editCurrentOffer) {
     const preview = document.querySelector("#editPhotoPreview");
     if (preview) {

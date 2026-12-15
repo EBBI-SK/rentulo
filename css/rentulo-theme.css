@@ -36,6 +36,56 @@ body[data-auth-pending] {
   visibility: hidden;
 }
 
+/* Set only by JS, so the existing public <noscript> fallback stays visible. */
+body[data-auth-pending][data-auth-verifying] * {
+  visibility: hidden !important;
+}
+
+/* A plain status inside the existing gate remains usable if auth or a language
+   request is slow. Page content, including private forms, stays hidden. */
+.rentulo-auth-status {
+  display: none;
+}
+
+body[data-auth-pending] > .rentulo-auth-status {
+  display: block;
+  visibility: visible !important;
+  box-sizing: border-box;
+  width: min(100% - 32px, 480px);
+  margin: 48px auto;
+  padding: 24px;
+  color: var(--rentulo-ink);
+  background: var(--rentulo-surface);
+  border: 1px solid var(--rentulo-line);
+  border-radius: 12px;
+  text-align: center;
+}
+
+body[data-auth-pending] > .rentulo-auth-status * {
+  visibility: visible !important;
+}
+
+.rentulo-auth-status p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.rentulo-auth-status button {
+  margin-top: 16px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--rentulo-green);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rentulo-auth-status button[hidden] {
+  display: none;
+}
+
 /* Mobile/tablet header is shared across the project.
    Keep the brand and shared Menu control on one row even when a page
    does not provide its own mobile header styling. */

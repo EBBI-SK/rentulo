@@ -128,6 +128,33 @@ test("blocked localStorage does not invalidate a verified user", async () => {
   );
 });
 
+test("guard invalidation discards the previous account's cached verification", async () => {
+  const state = createSandbox();
+  const guard = state.sandbox.window.rentuloAuthGuard;
+  const first = guard.requireUser();
+  assert.equal((await first).id, "user-1");
+  state.sandbox.navGetVerifiedUser = async () => ({ id: "user-2" });
+  guard.invalidate();
+  const second = guard.requireUser();
+  assert.notStrictEqual(first, second);
+  assert.equal((await second).id, "user-2");
+  assert.deepEqual(state.redirects, []);
+});
+
+test("an obsolete guard request cannot return an old account or redirect a newer one", async () => {
+  const state = createSandbox();
+  let finishOldRequest;
+  state.sandbox.navGetVerifiedUser = () => new Promise(resolve => { finishOldRequest = resolve; });
+  const guard = state.sandbox.window.rentuloAuthGuard;
+  const obsolete = guard.requireUser();
+  guard.invalidate();
+  state.sandbox.navGetVerifiedUser = async () => ({ id: "user-2" });
+  assert.equal((await guard.requireUser()).id, "user-2");
+  finishOldRequest(null);
+  assert.equal(await obsolete, null);
+  assert.deepEqual(state.redirects, [], "obsolete guest result must not redirect the new user");
+});
+
 test("every HTML page using auth guard loads navigation first", () => {
   const htmlFiles = fs.readdirSync(PROJECT_ROOT)
     .filter((name) => name.endsWith(".html"));
@@ -164,6 +191,10 @@ test("every HTML page using auth guard loads navigation first", () => {
 function createNavigationSandbox(page, protectedPage = false, languagePending = false) {
   const trace = [];
   const listeners = new Map();
+  const elements = new Map();
+  const timers = new Map();
+  let now = 0;
+  let timerId = 0;
   const user = { id: "verified-user", email: "test@example.invalid" };
   let finishAuth;
   let finishLanguage;
@@ -191,23 +222,40 @@ function createNavigationSandbox(page, protectedPage = false, languagePending = 
         }
       },
       rentuloInitialLanguageReady: initialLanguage,
-      setTimeout, clearTimeout,
+      setTimeout(callback, delay) {
+        const id = ++timerId;
+        timers.set(id, { callback, at: now + delay, delay });
+        return id;
+      },
+      clearTimeout(id) { timers.delete(id); },
       location: { pathname: `/${page}.html`, search: "?check=1", hash: "#section", replace(url) { trace.push(url); }, reload() { trace.push("reload"); } }
     },
     document: {
       readyState: "loading",
       body: {
         dataset: { navigationPage: page, ...(protectedPage ? { authRequired: "true" } : {}) },
+        setAttribute(name) {
+          if (name === "data-auth-pending") pending = true;
+          else assert.equal(name, "data-auth-verifying");
+        },
         removeAttribute(name) {
+          if (name === "data-auth-verifying") return;
           assert.equal(name, "data-auth-pending");
           pending = false;
           trace.push("reveal");
-        }
+        },
+        prepend(element) { elements.set(element.id, element); }
       },
-      getElementById(id) { return id === "rentuloSharedTheme" ? {} : id === "mainNav" ? nav : null; },
+      getElementById(id) { return elements.get(id) || (id === "rentuloSharedTheme" ? {} : id === "mainNav" ? nav : null); },
       querySelector() { return null; },
       querySelectorAll() { return []; },
-      createElement() { return {}; },
+      createElement() {
+        const children = { p: { textContent: "" }, button: { textContent: "", hidden: true,
+          addEventListener(name, callback) { this[name] = callback; } } };
+        return { attributes: {}, querySelector(selector) { return children[selector]; },
+          setAttribute(name, value) { this.attributes[name] = value; },
+          remove() { elements.delete(this.id); } };
+      },
       head: { appendChild() {} },
       addEventListener(name, callback) {
         if (!listeners.has(name)) listeners.set(name, []);
@@ -235,6 +283,19 @@ function createNavigationSandbox(page, protectedPage = false, languagePending = 
     sandbox, user, trace, finishAuth, finishLanguage,
     get pending() { return pending; },
     get calls() { return authCalls; },
+    get status() { return elements.get("rentuloAuthStatus"); },
+    advance(milliseconds) {
+      const end = now + milliseconds;
+      while (true) {
+        const due = [...timers].filter(([, timer]) => timer.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!due) break;
+        const [id, timer] = due;
+        timers.delete(id);
+        now = timer.at;
+        timer.callback();
+      }
+      now = end;
+    },
     languageChanged() { for (const callback of listeners.get("rentuloLanguageChanged") || []) callback(); },
     authEvent(event, session) { authListener(event, session); }
   };
@@ -278,11 +339,21 @@ for (const [page, protectedPage, signedIn] of [
 test("failed verification reveals the public guest view without trusting a stale session", async () => {
   const state = createNavigationSandbox("vysledky");
   const initialization = state.sandbox.initializeSharedNavigation();
-  state.finishAuth({ data: { user: state.user }, error: new Error("expired session") });
+  state.finishAuth({ data: { user: state.user }, error: Object.assign(new Error("expired session"), { status: 401 }) });
   await initialization;
   state.authEvent("INITIAL_SESSION", { user: state.user });
   assert.deepEqual(state.trace, ["guest-menu", "reveal"]);
   assert.equal(state.sandbox.navIsLoggedIn(), false);
+});
+
+test("Supabase's missing-session result is a verified guest, not a connection error", async () => {
+  const state = createNavigationSandbox("uvod");
+  const initialization = state.sandbox.initializeSharedNavigation();
+  state.finishAuth({ data: { user: null }, error: { name: "AuthSessionMissingError", status: 400 } });
+  await initialization;
+  assert.equal(state.sandbox.navIsAuthReady(), true);
+  assert.equal(state.status, undefined);
+  assert.deepEqual(state.trace, ["guest-menu", "reveal"]);
 });
 
 test("every web template starts with the shared visibility gate and correct guest fallback", () => {
@@ -375,13 +446,6 @@ for (const page of ["vysledky", "detail"]) {
 
   test(`${page}: a slow initial request shows the localized loading view before reveal`, async () => {
     const state = createNavigationSandbox(page, false, true);
-    let timeout;
-    state.sandbox.window.setTimeout = (callback, delay) => {
-      assert.equal(delay, 2000);
-      timeout = callback;
-      return 1;
-    };
-    state.sandbox.window.clearTimeout = () => {};
     state.sandbox.window.rentuloInitialPage = {
       ready: new Promise(() => {}),
       showLoading() { state.trace.push("localized-loading"); }
@@ -391,7 +455,7 @@ for (const page of ["vysledky", "detail"]) {
     state.finishLanguage();
     await tick();
     assert.equal(state.pending, true);
-    timeout();
+    state.advance(2000);
     await initialization;
     assert.deepEqual(state.trace, ["localized-loading", "user-menu", "reveal"]);
   });
@@ -413,4 +477,133 @@ test("account change during initial dynamic content load never reveals stale con
   await initialization;
   assert.deepEqual(state.trace, ["reload"]);
   assert.equal(state.pending, true);
+});
+
+for (const [page, protectedPage] of [["uvod", false], ["nastaveni", true]]) {
+  test(`${page}: slow auth shows a translated status, times out safely and ignores a late user`, async () => {
+    const state = createNavigationSandbox(page, protectedPage);
+    state.sandbox.localStorage.getItem = () => "sk";
+    const initialization = state.sandbox.initializeSharedNavigation();
+    state.advance(1000);
+    assert.equal(state.pending, true);
+    assert.equal(state.status.querySelector("p").textContent, "Načítavam stránku…");
+    assert.equal(state.status.querySelector("button").hidden, true);
+    assert.deepEqual(state.trace, []);
+    state.advance(9000);
+    await initialization;
+    assert.equal(state.pending, true, "neither account content nor a guessed guest view may be revealed");
+    assert.equal(state.sandbox.navIsAuthReady(), false);
+    assert.equal(state.status.attributes.role, "alert");
+    assert.match(state.status.querySelector("p").textContent, /Prihlásenie sa nepodarilo overiť/);
+    assert.equal(state.status.querySelector("button").hidden, false);
+    assert.equal(state.status.querySelector("button").textContent, "Skúsiť znova");
+    assert.deepEqual(state.trace, [], "a temporary outage must not redirect to login");
+    state.finishAuth({ data: { user: state.user }, error: null });
+    await tick();
+    assert.equal(state.sandbox.navGetCurrentUser(), null, "late response cannot revive an expired attempt");
+    assert.equal(state.pending, true);
+    assert.equal(state.status.attributes.role, "alert");
+    state.status.querySelector("button").click();
+    assert.deepEqual(state.trace, ["reload"], "retry restarts all page consumers at the same URL");
+  });
+}
+
+test("an auth service error offers retry without exposing protected content or logging the user out", async () => {
+  const state = createNavigationSandbox("nastaveni", true);
+  const initialization = state.sandbox.initializeSharedNavigation();
+  state.finishAuth({ data: { user: state.user }, error: { name: "AuthRetryableFetchError", status: 503 } });
+  await initialization;
+  assert.equal(state.pending, true);
+  assert.equal(state.sandbox.navIsAuthReady(), false);
+  assert.equal(state.status.attributes.role, "alert");
+  assert.deepEqual(state.trace, []);
+});
+
+test("the initial status also covers a pending language and is removed before the page is revealed", async () => {
+  const state = createNavigationSandbox("vysledky", false, true);
+  const initialization = state.sandbox.initializeSharedNavigation();
+  state.finishAuth({ data: { user: state.user }, error: null });
+  await tick();
+  state.advance(1000);
+  assert.equal(state.pending, true);
+  assert.equal(state.status.attributes.role, "status");
+  state.finishLanguage();
+  await initialization;
+  assert.equal(state.status, undefined);
+  assert.deepEqual(state.trace, ["user-menu", "reveal"]);
+});
+
+for (const [page, protectedPage] of [["nastaveni", true], ["detail", false]]) {
+  test(`${page}: a real account switch hides the old view and reloads, while token refresh preserves it`, async () => {
+    const state = createNavigationSandbox(page, protectedPage);
+    const initialization = state.sandbox.initializeSharedNavigation();
+    state.finishAuth({ data: { user: state.user }, error: null });
+    await initialization;
+    for (const event of ["TOKEN_REFRESHED", "SIGNED_IN"]) state.authEvent(event, { user: state.user });
+    assert.deepEqual(state.trace, ["user-menu", "reveal"]);
+    state.authEvent("SIGNED_IN", { user: { id: "second-account" } });
+    assert.equal(state.pending, true);
+    assert.equal(state.sandbox.navIsAuthReady(), false);
+    assert.deepEqual(state.trace, ["user-menu", "reveal", "reload"]);
+    if (protectedPage) {
+      assert.equal(await state.sandbox.window.rentuloAuthGuard.requireUser(), null,
+        "no old or unverified account may reach handlers during navigation");
+      assert.deepEqual(state.trace, ["user-menu", "reveal", "reload"]);
+    }
+  });
+}
+
+test("a sign-out from another tab immediately hides account content and returns Home", async () => {
+  const state = createNavigationSandbox("nastaveni", true);
+  const initialization = state.sandbox.initializeSharedNavigation();
+  state.finishAuth({ data: { user: state.user }, error: null });
+  await initialization;
+  state.authEvent("SIGNED_OUT", null);
+  assert.equal(state.pending, true);
+  assert.equal(await state.sandbox.window.rentuloAuthGuard.requireUser(), null);
+  assert.deepEqual(state.trace, ["user-menu", "reveal", "index.html"]);
+});
+
+for (const page of ["prihlaseni", "registrace", "ucet-vytvoren"]) {
+  test(`${page}: auth transitions keep the page's own login/recovery destination`, async () => {
+    const state = createNavigationSandbox(page);
+    const initialization = state.sandbox.initializeSharedNavigation();
+    state.finishAuth({ data: { user: null }, error: null });
+    await initialization;
+    state.authEvent("SIGNED_IN", { user: state.user });
+    state.authEvent("PASSWORD_RECOVERY", { user: state.user });
+    assert.equal(state.pending, false);
+    assert.deepEqual(state.trace, ["guest-menu", "reveal", "user-menu"]);
+    assert.equal(state.sandbox.window.location.search, "?check=1");
+    assert.equal(state.sandbox.window.location.hash, "#section");
+  });
+}
+
+test("a recovery session received during initial language loading keeps its token and destination", async () => {
+  const state = createNavigationSandbox("prihlaseni", false, true);
+  state.sandbox.window.location.pathname = "/obnova-hesla.html";
+  state.sandbox.window.location.search = "?returnTo=nastaveni.html";
+  state.sandbox.window.location.hash = "#type=recovery";
+  const initialization = state.sandbox.initializeSharedNavigation();
+  state.finishAuth({ data: { user: null }, error: null });
+  await tick();
+  state.authEvent("PASSWORD_RECOVERY", { user: state.user });
+  assert.deepEqual(state.trace, []);
+  state.finishLanguage();
+  await initialization;
+  assert.deepEqual(state.trace, ["user-menu", "reveal"]);
+  assert.equal(state.sandbox.window.location.search, "?returnTo=nastaveni.html");
+  assert.equal(state.sandbox.window.location.hash, "#type=recovery");
+});
+
+test("the header logout retains a single Home redirect while hiding private content", async () => {
+  const state = createNavigationSandbox("nastaveni", true);
+  const initialization = state.sandbox.initializeSharedNavigation();
+  state.finishAuth({ data: { user: state.user }, error: null });
+  await initialization;
+  state.sandbox.window.rentuloSupabase.auth.signOut = async () => { state.authEvent("SIGNED_OUT", null); };
+  Object.defineProperty(state.sandbox.window.location, "href", { set(value) { state.trace.push("assign:" + value); } });
+  await state.sandbox.navLogoutUser();
+  assert.equal(state.pending, true);
+  assert.deepEqual(state.trace, ["user-menu", "reveal", "assign:index.html"]);
 });

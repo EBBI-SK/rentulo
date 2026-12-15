@@ -1,4 +1,14 @@
 let offerSaveInProgress = false;
+    let offerFormLoadState = "loading";
+    let offerFormLoading = false;
+    let offerFormHandlersReady = false;
+    let resolveOfferInitialPage;
+    window.rentuloInitialPage = {
+      ready: new Promise(resolve => { resolveOfferInitialPage = resolve; }),
+      showLoading() {
+        if (offerFormLoadState === "loading") setOfferFormLoadState("loading");
+      }
+    };
     let offerSaveStatus = "";
     let offerPhotoDataUrl = "";
     let offerPhotoProcessing = false;
@@ -32,6 +42,41 @@ let offerSaveInProgress = false;
     function getInputValue(id) {
       const input = document.getElementById(id);
       return input ? input.value.trim() : "";
+    }
+
+    function setOfferFormLoadState(state) {
+      offerFormLoadState = state;
+      const content = document.getElementById("offerFormContent");
+      const notice = document.getElementById("offerLoadState");
+      const text = document.getElementById("offerLoadText");
+      const retry = document.getElementById("offerLoadRetry");
+      const isError = state === "error";
+      if (content) {
+        content.hidden = state !== "ready";
+        content.setAttribute("aria-busy", state === "loading" ? "true" : "false");
+      }
+      if (notice) {
+        notice.hidden = state === "ready";
+        notice.setAttribute("role", isError ? "alert" : "status");
+      }
+      if (text) {
+        const key = isError ? "account.load.error" : "account.load.loading";
+        text.dataset.i18n = key;
+        text.textContent = offerTranslate(key, isError
+          ? "Údaje účtu se teď nepodařilo načíst. Zkuste to znovu."
+          : "Načítám údaje účtu...");
+      }
+      if (retry) {
+        retry.hidden = !isError;
+        retry.disabled = state === "loading";
+      }
+    }
+
+    function finishOfferInitialPage() {
+      if (resolveOfferInitialPage) {
+        resolveOfferInitialPage();
+        resolveOfferInitialPage = null;
+      }
     }
 
     async function fillProfileAddressAsDefault(authenticatedUser) {
@@ -885,13 +930,13 @@ preview.innerHTML = `<img src="${dataUrl}" alt="${offerTranslate("offer.photoAlt
       if (offerForm) {
         offerForm.addEventListener("submit", function (event) {
           event.preventDefault();
-          saveOffer("active");
+          if (offerFormLoadState === "ready") saveOffer("active");
         });
       }
 
       if (saveDraftButton) {
         saveDraftButton.addEventListener("click", function () {
-          saveOffer("draft");
+          if (offerFormLoadState === "ready") saveOffer("draft");
         });
       }
     }
@@ -904,19 +949,39 @@ preview.innerHTML = `<img src="${dataUrl}" alt="${offerTranslate("offer.photoAlt
       setOfferSavingState(offerSaveInProgress, offerSaveStatus);
     }
 
-    document.addEventListener("DOMContentLoaded", async function () {
-      const authenticatedUser = await window.rentuloAuthGuard.requireUser();
-
-      if (!authenticatedUser) {
-        return;
+    async function initializeOfferFormPage() {
+      if (offerFormLoading || offerFormLoadState === "ready") return;
+      offerFormLoading = true;
+      setOfferFormLoadState("loading");
+      try {
+        // Bind once before network requests. Even a restored file input or an
+        // early submit is handled, while the form remains hidden until ready.
+        if (!offerFormHandlersReady) {
+          setupOfferPhotoUpload();
+          setupPickupCustomFields();
+          setupOfferForm();
+          offerFormHandlersReady = true;
+        }
+        const authenticatedUser = await window.rentuloAuthGuard.requireUser();
+        if (!authenticatedUser) return;
+        await fillProfileAddressAsDefault(authenticatedUser);
+        setOfferFormLoadState("ready");
+      } catch (error) {
+        console.error("Formulář nabídky se nepodařilo načíst.", error);
+        setOfferFormLoadState("error");
+      } finally {
+        offerFormLoading = false;
+        finishOfferInitialPage();
       }
+    }
 
-      await fillProfileAddressAsDefault(authenticatedUser);
-      setupOfferPhotoUpload();
-      setupPickupCustomFields();
-      setupOfferForm();
+    document.addEventListener("DOMContentLoaded", function () {
+      const retry = document.getElementById("offerLoadRetry");
+      if (retry) retry.addEventListener("click", initializeOfferFormPage);
+      return initializeOfferFormPage();
     });
 
     document.addEventListener("rentuloLanguageChanged", function () {
+      setOfferFormLoadState(offerFormLoadState);
       refreshOfferDynamicTranslations();
     });
