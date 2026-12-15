@@ -131,6 +131,24 @@
       align-items: start;
     }
 
+    .offer-layout[hidden],
+    .offer-load-state[hidden],
+    .offer-load-state button[hidden] {
+      display: none !important;
+    }
+
+    .offer-load-state {
+      padding: 22px 26px;
+      border: 1px solid var(--rentulo-line, #e5e9e5);
+      border-radius: 22px;
+      background: var(--rentulo-surface, #ffffff);
+      color: var(--rentulo-muted, #64706b);
+      line-height: 1.5;
+    }
+
+    .offer-load-state p { margin: 0; }
+    .offer-load-state button { margin-top: 14px; }
+
     .offer-card {
       overflow: hidden;
       background: var(--rentulo-surface, #ffffff);
@@ -758,7 +776,12 @@
       <p data-i18n="offer.description">Vyplňte formulář a nabídka se zobrazí lidem ve vašem okolí.</p>
     </section>
 
-    <section class="offer-layout">
+    <section class="offer-load-state" id="offerLoadState" role="status" aria-live="polite">
+      <p id="offerLoadText" data-i18n="account.load.loading">Načítám údaje účtu...</p>
+      <button type="button" class="btn-primary" id="offerLoadRetry" data-i18n="account.load.retry" hidden>Zkusit znovu</button>
+    </section>
+
+    <section class="offer-layout" id="offerFormContent" aria-busy="true" hidden>
 
       <section class="offer-card">
         <form class="offer-card-body" id="offerForm">

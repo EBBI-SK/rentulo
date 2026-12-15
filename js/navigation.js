@@ -20,8 +20,12 @@ navEnsureSharedTheme();
 let navVerifiedUser = null;
 let navAuthPromise = null;
 let navAuthResolved = false;
+let navAuthUnavailable = false;
 let navInitialRenderReady = false;
+let navInitialStatusTimer = null;
+let navInitialStatusMode = "";
 let navAuthListenerRegistered = false;
+let navLogoutPending = false;
 let navPreferredLanguageSaveRunning = false;
 let navPendingPreferredLanguage = null;
 let navGlobalDropdownDismissalBound = false;
@@ -52,18 +56,32 @@ function navGetSupabaseClient() {
 
 async function navResolveSupabaseUser() {
   const supabaseClient = navGetSupabaseClient();
-
-  if (!supabaseClient || !supabaseClient.auth) {
-    navVerifiedUser = null;
-    return null;
-  }
+  let deadline;
 
   try {
-    const { data, error } = await supabaseClient.auth.getUser();
+    if (!supabaseClient || !supabaseClient.auth) {
+      throw new Error("Authentication client is unavailable.");
+    }
+    // A stalled fetch must not keep the entire page blank. Only this race's
+    // result may set the user; a response arriving after the deadline is ignored.
+    const { data, error } = await Promise.race([
+      supabaseClient.auth.getUser(),
+      new Promise((resolve, reject) => {
+        deadline = window.setTimeout(() => reject(new Error("Authentication timed out.")), 10000);
+      })
+    ]);
+    if (error && error.name !== "AuthSessionMissingError" &&
+        ![401, 403].includes(Number(error.status))) {
+      throw error;
+    }
     navVerifiedUser = !error && data && data.user ? data.user : null;
   } catch (error) {
     console.warn("Stav přihlášení pro navigaci se nepodařilo ověřit.", error);
     navVerifiedUser = null;
+    navAuthUnavailable = true;
+    navShowInitialStatus("error");
+  } finally {
+    window.clearTimeout(deadline);
   }
 
   return navVerifiedUser;
@@ -72,12 +90,62 @@ async function navResolveSupabaseUser() {
 function navGetVerifiedUser() {
   if (!navAuthPromise) {
     navAuthPromise = navResolveSupabaseUser().then(function (user) {
-      navAuthResolved = true;
+      navAuthResolved = !navAuthUnavailable;
       return user;
     });
   }
 
   return navAuthPromise;
+}
+
+function navIsAuthReady() {
+  return navAuthResolved;
+}
+
+function navInitialStatusText(key) {
+  const texts = {
+    cs: { loading: "Načítám stránku…", error: "Přihlášení se nepodařilo ověřit. Zkontrolujte připojení a zkuste to znovu.", retry: "Zkusit znovu" },
+    sk: { loading: "Načítavam stránku…", error: "Prihlásenie sa nepodarilo overiť. Skontrolujte pripojenie a skúste to znova.", retry: "Skúsiť znova" },
+    en: { loading: "Loading the page…", error: "We could not verify your sign-in. Check your connection and try again.", retry: "Try again" },
+    de: { loading: "Seite wird geladen…", error: "Die Anmeldung konnte nicht überprüft werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.", retry: "Erneut versuchen" },
+    pl: { loading: "Ładowanie strony…", error: "Nie udało się zweryfikować logowania. Sprawdź połączenie i spróbuj ponownie.", retry: "Spróbuj ponownie" }
+  };
+  let language = navGetLanguage();
+  // The selected dictionary may still be loading. These few status strings
+  // are available immediately, so the waiting view uses the saved language too.
+  try { language = localStorage.getItem("rentuloLanguage") || language; } catch (_error) {}
+  return (texts[language] || texts.cs)[key];
+}
+
+function navShowInitialStatus(mode) {
+  navInitialStatusMode = mode;
+  if (mode === "error") window.clearTimeout(navInitialStatusTimer);
+  let status = document.getElementById("rentuloAuthStatus");
+  if (!status) {
+    status = document.createElement("section");
+    status.id = "rentuloAuthStatus";
+    status.className = "rentulo-auth-status";
+    status.innerHTML = '<p></p><button type="button" hidden></button>';
+    status.querySelector("button").addEventListener("click", function () {
+      // Reload restarts every page initializer and preserves the URL, filters
+      // and recovery destination; no expired promise can expose private content.
+      window.location.reload();
+    });
+    document.body.prepend(status);
+  }
+  status.setAttribute("role", mode === "error" ? "alert" : "status");
+  status.querySelector("p").textContent = navInitialStatusText(mode);
+  const retry = status.querySelector("button");
+  retry.textContent = navInitialStatusText("retry");
+  retry.hidden = mode !== "error";
+}
+
+function navClearInitialStatus() {
+  window.clearTimeout(navInitialStatusTimer);
+  navInitialStatusTimer = null;
+  navInitialStatusMode = "";
+  const status = document.getElementById("rentuloAuthStatus");
+  if (status) status.remove();
 }
 
 function navTranslate(key, fallback) {
@@ -1523,6 +1591,7 @@ function navClearLocalLogin() {
 }
 
 async function navLogoutUser() {
+  navLogoutPending = true;
   const supabaseClient = navGetSupabaseClient();
 
   if (supabaseClient && supabaseClient.auth && typeof supabaseClient.auth.signOut === "function") {
@@ -2300,6 +2369,10 @@ async function initializeSharedNavigation() {
   }
 
   navEnableFocusInputTracking();
+  document.body.setAttribute("data-auth-verifying", "");
+  navInitialStatusTimer = window.setTimeout(function () {
+    if (!navInitialRenderReady && !navAuthUnavailable) navShowInitialStatus("loading");
+  }, 1000);
   // Protected pages reuse the same verified-user promise through the existing
   // guard. A rejected guest stays hidden while the guard redirects to login.
   if (document.body.dataset.authRequired === "true") {
@@ -2307,6 +2380,7 @@ async function initializeSharedNavigation() {
   } else {
     await navGetVerifiedUser();
   }
+  if (!navIsAuthReady()) return;
   const shouldLoadAccountData = navShouldLoadAccountData(page);
   let initialAuthChanged = false;
 
@@ -2334,31 +2408,48 @@ async function initializeSharedNavigation() {
       navVerifiedUser = nextUser;
       navAuthPromise = Promise.resolve(navVerifiedUser);
 
-      // A real account change while the initial language is loading must not
-      // reveal page data initialized for the previous account. Reinitialize
-      // through the normal verified-user guard instead.
-      if (!navInitialRenderReady) {
-        if (refreshPlan.userChanged) {
-          initialAuthChanged = true;
-          window.location.reload();
-        }
-        return;
-      }
-
       if (refreshPlan.userChanged) {
+        if (window.rentuloAuthGuard && typeof window.rentuloAuthGuard.invalidate === "function") {
+          window.rentuloAuthGuard.invalidate();
+        }
         if (window.rentuloTermsAcceptance) {
           window.rentuloTermsAcceptance.forgetDismissal(previousUserId);
           window.rentuloTermsAcceptance.reset();
         }
-        // Do not call Supabase RPC inside its auth callback.
-        window.setTimeout(() => { void navRefreshTermsAcceptance(page); }, 0);
         navInvalidateReservationsData();
+        navNotificationLoadSeq += 1;
         window.rentuloAccountNotificationCount = 0;
         window.rentuloAccountNotificationCounts = {
           reservations: 0,
           offers: 0
         };
+
+        // Account pages and detail retain user-specific forms/data. Hide those
+        // immediately and reinitialize on a real identity change, including one
+        // from another tab. The same-user token path never enters this block.
+        // Login/registration (including recovery, whose page is "prihlaseni")
+        // own their redirects and must not lose their destination or reset token.
+        if (!["prihlaseni", "registrace", "ucet-vytvoren"].includes(page)) {
+          const wasVisible = navInitialRenderReady;
+          initialAuthChanged = true;
+          navInitialRenderReady = false;
+          navAuthResolved = false;
+          document.body.setAttribute("data-auth-pending", "");
+          document.body.setAttribute("data-auth-verifying", "");
+          navClearInitialStatus();
+          navShowInitialStatus("loading");
+          if (wasVisible && !nextUser) {
+            // The explicit header logout already owns its Home redirect.
+            if (!navLogoutPending) window.location.replace("index.html");
+          }
+          else window.location.reload();
+          return;
+        }
+        // Do not call Supabase RPC inside its auth callback.
+        window.setTimeout(() => { void navRefreshTermsAcceptance(page); }, 0);
       }
+
+      if (!navInitialRenderReady) return;
 
       if (refreshPlan.refreshProfile) {
         navProfileSummary = null;
@@ -2416,6 +2507,8 @@ async function initializeSharedNavigation() {
   if (initialAuthChanged) return;
   navRenderCreditFooter(page);
   navSetupContextBackLinks();
+  navClearInitialStatus();
+  document.body.removeAttribute("data-auth-verifying");
   navInitialRenderReady = true;
   renderSharedNavigation(page);
   document.body.removeAttribute("data-auth-pending");
@@ -2432,6 +2525,7 @@ async function initializeSharedNavigation() {
 
 document.addEventListener("rentuloLanguageChanged", function () {
   const page = document.body.dataset.navigationPage;
+  if (navInitialStatusMode) navShowInitialStatus(navInitialStatusMode);
 
   if (page && navInitialRenderReady) {
     renderSharedNavigation(page);

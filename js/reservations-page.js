@@ -123,6 +123,8 @@ function reservationsExpirationText(reason) {
     let supabaseReservations = [];
     let reservationsLoadState = "idle";
     let reservationsNoticeTimer = null;
+    let reservationsRenderedList = null;
+    let reservationsRenderedHtml = null;
 
     // Stripe's return URL is not proof of payment. Only the server's reservation
     // status (updated by the trusted Stripe webhook) can confirm a payment.
@@ -301,6 +303,7 @@ function reservationsExpirationText(reason) {
       if (typeof window.invalidateRentuloReservationsData === "function") {
         window.invalidateRentuloReservationsData();
       }
+      const previousLoadState = reservationsLoadState;
       const refreshed = await loadMyReservationsFromSupabase(verifiedUser);
       if (!stripeReturnVerification) return;
       if (reservationsLoadState === "ready") {
@@ -311,6 +314,10 @@ function reservationsExpirationText(reason) {
           return;
         }
         renderReservations();
+      } else if (previousLoadState === "ready") {
+        // A failed background check must not replace the last known records.
+        // Keep checking; only fresh server evidence can confirm the payment.
+        reservationsLoadState = "ready";
       }
       scheduleStripeReturnPoll(verifiedUser);
     }
@@ -663,26 +670,39 @@ return (
       `;
     }
 
+    function replaceReservationsList(html) {
+      const list = document.getElementById("reservationsList");
+      if (!list || (reservationsRenderedList === list && reservationsRenderedHtml === html)) {
+        return false;
+      }
+      const uiState = captureReservationsUiState();
+      list.innerHTML = html;
+      reservationsRenderedList = list;
+      reservationsRenderedHtml = html;
+      restoreReservationsUiState(uiState);
+      return true;
+    }
+
     function renderEmptyState() {
-      document.getElementById("reservationsList").innerHTML = `
+      replaceReservationsList(`
         <section class="account-empty-state">
           <h2>${escapeHtml(reservationsTranslate("reservations.empty.title", "Zatím nemáte žádné rezervace."))}</h2>
           <p>${escapeHtml(reservationsTranslate("reservations.empty.description", "Najděte věc ve svém okolí a pošlete první žádost o půjčení."))}</p>
         </section>
-      `;
+      `);
     }
 
     function renderLoadingState() {
-      document.getElementById("reservationsList").innerHTML = `
+      replaceReservationsList(`
         <section class="account-empty-state">
           <h2>${escapeHtml(reservationsTranslate("reservations.loading.title", "Načítám rezervace..."))}</h2>
           <p>${escapeHtml(reservationsTranslate("reservations.loading.description", "Chvíli strpení, načítáme vaše rezervace ze Supabase."))}</p>
         </section>
-      `;
+      `);
     }
 
     function renderLoadErrorState() {
-      document.getElementById("reservationsList").innerHTML = `
+      replaceReservationsList(`
         <section class="account-empty-state">
           <h2>${escapeHtml(reservationsTranslate("reservations.loadError.title", "Rezervace se nepodařilo načíst."))}</h2>
           <p>${escapeHtml(reservationsTranslate("reservations.loadError.description", "Obnovte stránku nebo zkuste načtení znovu."))}</p>
@@ -690,12 +710,15 @@ return (
             ${escapeHtml(reservationsTranslate("reservations.loadError.retry", "Zkusit znovu"))}
           </button>
         </section>
-      `;
+      `);
     }
 
-    async function retryLoadReservations() {
-      reservationsLoadState = "loading";
-      renderLoadingState();
+    async function retryLoadReservations(options = {}) {
+      const preserveContent = options.background === true && reservationsLoadState === "ready";
+      if (!preserveContent) {
+        reservationsLoadState = "loading";
+        renderLoadingState();
+      }
 
       if (typeof window.invalidateRentuloReservationsData === "function") {
         window.invalidateRentuloReservationsData();
@@ -704,20 +727,24 @@ return (
       const verifiedUser = await window.rentuloAuthGuard.requireUser();
 
       if (!verifiedUser) {
-        return;
+        return false;
       }
 
-      supabaseReservations = await loadMyReservationsFromSupabase(verifiedUser);
-
-      if (typeof window.refreshRentuloNotificationBadge === "function") {
-        await window.refreshRentuloNotificationBadge();
-      }
+      const refreshed = await loadMyReservationsFromSupabase(verifiedUser);
 
       if (reservationsLoadState === "ready") {
+        supabaseReservations = refreshed;
         renderReservations();
+        if (typeof window.refreshRentuloNotificationBadge === "function") {
+          void window.refreshRentuloNotificationBadge();
+        }
+        return true;
+      } else if (preserveContent) {
+        reservationsLoadState = "ready";
       } else if (reservationsLoadState === "error") {
         renderLoadErrorState();
       }
+      return false;
     }
 
     let reservationCancelModalResolve = null;
@@ -1897,12 +1924,12 @@ return (
       const detail = document.getElementById("reservation-detail-" + reservationId.toLowerCase());
       const button = document.getElementById("detail-toggle-" + reservationId.toLowerCase());
       if (!detail || !button) return;
-      detail.classList.add("open");
-      button.textContent = reservationsTranslate("reservations.hideDetail", "Skr\u00fdt detail");
       const card = detail.closest(".simple-reservation-row");
       if (!card) return;
       card.classList.add("email-reservation-target");
       if (!emailReservationScrolled) {
+        detail.classList.add("open");
+        button.textContent = reservationsTranslate("reservations.hideDetail", "Skr\u00fdt detail");
         emailReservationScrolled = true;
         window.setTimeout(function () {
           if (card.isConnected) card.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1926,12 +1953,11 @@ return (
         return safeIsOpenReservationStatus(getSafeReservationStatus(reservation));
       });
 
-      document.getElementById("reservationsList").innerHTML =
-        renderReservationSection(
+      const changed = replaceReservationsList(renderReservationSection(
           activeReservations,
           reservationsTranslate("reservations.activeEmpty", "Nemáte žádné aktivní rezervace. Dokončené, zrušené a odmítnuté záznamy najdete v Historii.")
-        );
-      focusEmailReservation();
+        ));
+      if (changed) focusEmailReservation();
     }
 
     async function initializeReservationsPage() {
@@ -1981,12 +2007,12 @@ return (
         let attempts = 0;
         const verify = async function () {
           attempts += 1;
-          await retryLoadReservations();
+          const refreshed = await retryLoadReservations({ background: true });
           let requestedExtensionId = "";
           try {
             requestedExtensionId = window.sessionStorage.getItem("rentuloPendingExtensionCheckout") || "";
           } catch (_storageError) { /* Show the server state without asserting a payment. */ }
-          const confirmed = requestedExtensionId && supabaseReservations.some(function (r) {
+          const confirmed = refreshed && requestedExtensionId && supabaseReservations.some(function (r) {
             return (r.extensions || []).some(function (e) {
               return e.id === requestedExtensionId && e.status === "paid";
             });
@@ -2018,8 +2044,27 @@ return (
         return element.id;
       });
 
+      const openFormIds = Array.from(document.querySelectorAll(
+        "#reservationsList .reservation-extension-form[id]"
+      )).filter(function (form) { return !form.hidden; }).map(function (form) { return form.id; });
+      const fields = Array.from(document.querySelectorAll(
+        '#reservationsList input[id]:not([type="hidden"]):not([type="file"]), #reservationsList textarea[id], #reservationsList select[id]'
+      )).map(function (field) {
+        return { id: field.id, value: field.value, checked: field.checked };
+      });
+      const list = document.getElementById("reservationsList");
+      const active = document.activeElement;
+      const focused = active && list && typeof list.contains === "function" && list.contains(active)
+        ? active : null;
       return {
-        openDetailIds: openDetailIds
+        openDetailIds: openDetailIds,
+        openFormIds: openFormIds,
+        fields: fields,
+        focusedId: focused ? focused.id : null,
+        selectionStart: focused && typeof focused.selectionStart === "number" ? focused.selectionStart : null,
+        selectionEnd: focused && typeof focused.selectionEnd === "number" ? focused.selectionEnd : null,
+        scrollX: window.scrollX,
+        scrollY: window.scrollY
       };
     }
 
@@ -2044,12 +2089,35 @@ return (
           button.textContent = reservationsTranslate("reservations.hideDetail", "Skrýt detail");
         }
       });
+      (state.openFormIds || []).forEach(function (id) {
+        const form = document.getElementById(id);
+        if (form) form.hidden = false;
+      });
+      (state.fields || []).forEach(function (saved) {
+        const field = document.getElementById(saved.id);
+        if (!field) return;
+        // An updated rental may advance the earliest allowed extension date.
+        if (field.type === "date" && saved.value &&
+            ((field.min && saved.value < field.min) || (field.max && saved.value > field.max))) return;
+        field.value = saved.value;
+        if (typeof saved.checked === "boolean") field.checked = saved.checked;
+      });
+      const focused = state.focusedId && document.getElementById(state.focusedId);
+      if (focused && !focused.disabled && typeof focused.focus === "function") {
+        focused.focus({ preventScroll: true });
+        if (state.selectionStart !== null && typeof focused.setSelectionRange === "function") {
+          try { focused.setSelectionRange(state.selectionStart, state.selectionEnd); }
+          catch (_) { /* Date inputs do not expose a text selection range. */ }
+        }
+      }
+      if (Number.isFinite(state.scrollX) && Number.isFinite(state.scrollY) &&
+          typeof window.scrollTo === "function") {
+        window.scrollTo(state.scrollX, state.scrollY);
+      }
     }
 
     function rerenderReservationsForLanguageChange() {
-      const uiState = captureReservationsUiState();
       renderReservations();
-      restoreReservationsUiState(uiState);
     }
     async function handleReservationsActionClick(event) {
       const actionButton = event.target.closest("[data-reservations-action]");

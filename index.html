@@ -1684,6 +1684,22 @@
       .home-platform-reviews-latest { grid-column: 1 / -1; font-size: 12px; }
       .home-platform-reviews-link { grid-column: 1 / -1; grid-row: 3; justify-self: start; font-size: 12px; }
     }
+
+    /* Only the shared slow-loading fallback reserves these existing sections.
+       Fast first loads retain the original layout, including no empty reviews. */
+    #homeMapPreviews[data-home-initial-reserved] { min-height: 160px; align-content: start; }
+    #homePlatformReviews[data-home-initial-reserved] { min-height: 42px; }
+    [data-home-reserved-empty="true"] { visibility: hidden; }
+    @media (min-width: 1101px) and (max-height: 900px) {
+      #homeMapPreviews[data-home-initial-reserved] { min-height: calc(clamp(60px, 9dvh, 72px) + 70px); }
+    }
+    @media (max-width: 1100px) {
+      #homePlatformReviews[data-home-initial-reserved] { min-height: 64px; }
+    }
+    @media (max-width: 640px) {
+      #homeMapPreviews[data-home-initial-reserved] { min-height: 289px; }
+      #homePlatformReviews[data-home-initial-reserved] { min-height: 104px; }
+    }
 </style>
   <link id="rentuloSharedTheme" rel="stylesheet" href="css/rentulo-theme.css" />
   <noscript><style>body[data-auth-pending] { visibility: visible; }</style></noscript>

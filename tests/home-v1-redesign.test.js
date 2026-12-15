@@ -80,13 +80,23 @@ test("latest three public map offers react to the visible bounds without dummy d
   const preview = {
     children: [], hidden: true,
     replaceChildren() { this.children = []; },
-    appendChild(item) { this.children.push(item); }
+    appendChild(item) { item.parentNode = this; this.children.push(item); },
+    insertBefore(item, before) {
+      item.remove();
+      this.children.splice(before ? this.children.indexOf(before) : this.children.length, 0, item);
+      item.parentNode = this;
+    }
   };
   function node(tag) {
     return {
       tag, children: [], textContent: "", className: "", href: "",
-      addEventListener() {}, appendChild(child) { this.children.push(child); },
+      addEventListener() {}, appendChild(child) { child.parentNode = this; this.children.push(child); },
       append(...children) { this.children.push(...children); },
+      replaceChildren() { this.children = []; },
+      remove() {
+        if (this.parentNode) this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1);
+        this.parentNode = null;
+      },
       setAttribute() {}
     };
   }
@@ -117,6 +127,16 @@ test("latest three public map offers react to the visible bounds without dummy d
   assert.equal(preview.children.length, 3);
   assert.deepEqual(preview.children.map(n => n.href), ["/nabidka/b", "/nabidka/e", "/nabidka/d"]);
   assert.deepEqual(preview.children.map(n => n.children[1].children[0].textContent), ["newest", "second", "middle"]);
+  const firstCard = preview.children[0];
+  const firstPhoto = firstCard.children[0];
+  vm.runInContext('renderHomeMapPreviews();', env);
+  assert.equal(preview.children[0], firstCard, 'Unchanged bounds must retain card nodes');
+  env.window.getRentuloLanguage = () => 'de';
+  env.window.rentuloTranslate = key => key === 'home.featuredDay' ? 'Tag' : key;
+  vm.runInContext('renderHomeMapPreviews();', env);
+  assert.equal(preview.children[0], firstCard);
+  assert.equal(preview.children[0].children[0], firstPhoto, 'Translation must retain the photo');
+  assert.match(preview.children[0].children[1].children[2].textContent, /Tag$/);
   vm.runInContext('homeMap.getBounds = function () { return { contains() { return false; } }; }; renderHomeMapPreviews();', env);
   assert.equal(preview.hidden, true);
   assert.equal(preview.children.length, 0);

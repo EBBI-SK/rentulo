@@ -119,9 +119,32 @@ test('19C2: client search images lazy-load except first visible card', () => {
   assert.equal(htmlAttribute(laterImg, 'loading'), 'lazy');
   assert.doesNotMatch(laterImg, /fetchpriority="high"/);
   assert.doesNotMatch(without, /<img\b/);
-  assert.match(source, /function renderOfferCard\(offer, index\)/);
-  assert.match(source, /renderResultImage\(offer, index === 0\)/);
-  assert.match(source, /sortedOffers\.map\(renderOfferCard\)/);
+  // Verify the actual card renderer's index handoff, without requiring the old
+  // full-list innerHTML implementation. The keyed-path regression also checks
+  // priority changes on retained images when filtering moves them to first.
+  const renderCard = clientFunction(source, 'function renderOfferCard(offer, index) {', 'const HOME_CATEGORY_GROUPS', {
+    getOfferId: row => row.id,
+    getOfferName: row => row.name,
+    getOfferCity: row => row.city,
+    getOfferCategory: row => row.category,
+    resultsCategoryLabel: category => category,
+    getOfferPrice: row => row.price_per_day,
+    getOfferOwnerId: () => 'owner',
+    getResultOfferDetailLink: id => '/nabidka/' + id,
+    renderResultImage: fn,
+    renderDistanceBox: () => '',
+    resultsTranslate: (_key, fallback) => fallback,
+    formatResultsNumber: String,
+    formatOwnerRating: () => 'Zatím bez hodnocení',
+    escapeHtml: escape
+  });
+  const cards = [offer(0), offer(1), offer(2)].map(renderCard);
+  assert.equal(htmlAttribute(cardImg(cards[0]), 'loading'), 'eager');
+  assert.equal(htmlAttribute(cardImg(cards[0]), 'fetchpriority'), 'high');
+  for (const card of cards.slice(1)) {
+    assert.equal(htmlAttribute(cardImg(card), 'loading'), 'lazy');
+    assert.equal(htmlAttribute(cardImg(card), 'fetchpriority'), undefined);
+  }
 });
 
 test('19C2: mobile result cards retain aspect ratio and desktop fixed image box', () => {

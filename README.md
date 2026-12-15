@@ -1,5 +1,20 @@
 # Rentulo
 
+## 15. 12. 2026 – Opravy po druhej kontrole vykresľovania
+
+Táto verzia opravuje všetkých šesť oblastí z následného auditu webu:
+
+- Skutočná zmena účtu okamžite skryje obsah predchádzajúceho používateľa a znovu overí stránku; bežné obnovenie tokenu rovnakého používateľa ju neprekresľuje.
+- Pri pomalom overovaní prihlásenia sa po sekunde zobrazí preložený stav načítavania. Po desiatich sekundách neúspešného overovania sa zobrazí chyba s opakovaním; oneskorená odpoveď neodkryje obsah.
+- Pridanie a úprava ponuky sprístupnia formulár až po príprave údajov a ovládania. Pomalá odpoveď neprepíše rozpracovaný text, opakovaný pokus neduplikuje obsluhu a fotografia má obsluhu pripojenú včas.
+- Overovanie návratu zo Stripe a platby predĺženia zachová nezmenený zoznam rezervácií. Pri skutočnej zmene sa obnoví otvorený detail, platné rozpracované hodnoty, focus a pozícia; neúspešná odpoveď nepotvrdí platbu.
+- Vyhľadávanie s dátumom ponechá karty na mieste počas kontroly dostupnosti; do jej dokončenia sú staré akcie neprístupné. Rovnaké výsledky nevytvárajú nové karty a zastaraná odpoveď neprepíše novší filter.
+- Prepnutie jazyka na úvode zachová mapu, priblíženie, otvorený popup aj existujúce náhľady. Prvé načítanie koordinuje mapu a hodnotenia; pri pomalej odpovedi sa vyhradí miesto v existujúcich sekciách.
+
+Lokálne overenie tejto verzie: **1318/1318 testov PASS** na PROD; spoločné TEST zostavenie úspešné. Živý prihlásený scenár a iPhone nie sú týmto automatickým výsledkom potvrdené.
+
+Rozsah je web HTML/CSS/JS a jeho regresné testy. Konkrétne dôkazy, hranice overenia a odlišnosti prostredí sú v [HANDOVER.md](HANDOVER.md). Staršie záznamy nižšie dokumentujú predošlé vydania.
+
 ## 15. 12. 2026 – Stabilné prvé vykreslenie webu: TEST aj PROD nasadené
 
 - Web sa pri prvom načítaní zobrazí až po vyhodnotení prihlásenia a inicializácii zvoleného jazyka (CZ/SK/EN/DE/PL). Vyhľadávanie a detail ponuky čakajú aj na prvé použiteľné dáta; pri pomalej odpovedi sa zobrazí lokalizovaný stav načítavania. Aktualizácia počtu notifikácií už neprekresľuje celé menu.
