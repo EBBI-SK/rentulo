@@ -156,7 +156,7 @@ test('editing an active offer cannot remove its last photo', async () => {
     formatRentuloCzechPostalCode() { return '11000'; },
     setTimeout() {}
   });
-  vm.runInContext(`editCurrentOffer = {id:'offer-1',owner_id:'owner-1',status:'active',price_per_day:150};
+  vm.runInContext(`editAccessoriesEditor = {read(){return {ok:true,items:[]}}}; editCurrentOffer = {id:'offer-1',owner_id:'owner-1',status:'active',price_per_day:150};
      editOwnerProfile = {countryCode:'CZ',street:'Hlavní',city:'Praha',postalCode:'11000'};
      editOfferPhotoDataUrl = '';`, context);
   context.setupEditOfferSave();

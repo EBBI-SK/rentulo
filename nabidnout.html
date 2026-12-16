@@ -853,6 +853,17 @@
             <textarea id="toolDescription" placeholder="Popište stav věci, důležité vlastnosti a případné podmínky." data-i18n-placeholder="offer.descriptionPlaceholder"></textarea>
           </div>
 
+          <section class="rentulo-accessories-section" aria-labelledby="toolAccessoriesTitle">
+            <h2 id="toolAccessoriesTitle" data-i18n="offer.accessoriesTitle">Příslušenství a komponenty</h2>
+            <p data-i18n="offer.accessoriesHint">Nepovinné. Vyplněné údaje se automaticky přenesou do předávacího protokolu.</p>
+            <label class="rentulo-serial-field" for="toolSerialNumber">
+              <span data-i18n="offer.serialNumber">Výrobní číslo / označení věci (nepovinné)</span>
+              <input id="toolSerialNumber" type="text" maxlength="120" autocomplete="off" />
+            </label>
+            <div class="rentulo-accessories-list" id="toolAccessoriesList"></div>
+            <button type="button" class="rentulo-accessories-add" id="toolAddAccessory" data-i18n="offer.addAccessory">Přidat součást</button>
+          </section>
+
           <section class="pickup-options">
             <div class="pickup-options-header">
               <strong data-i18n="offer.pickupTitle">Místo vyzvednutí</strong>
@@ -942,6 +953,7 @@
 <script src="js/auth-guard.js"></script>
 <script src="js/offer-policy.js"></script>
 <script src="js/identity-required.js"></script>
+<script src="js/offer-accessories.js"></script>
 <script src="js/offer-form-page.js"></script>
 </body>
 </html>
