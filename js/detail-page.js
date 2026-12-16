@@ -338,6 +338,7 @@ owner_id: row.owner_id,
 
         description: row.description,
         popis: row.description,
+        accessories: Array.isArray(row.accessories) ? row.accessories : [],
 
         city: row.city,
         mesto: row.city,
@@ -402,7 +403,21 @@ owner_id: row.owner_id,
       return data ? normalizeSupabaseOffer(data) : null;
     }
 
-function getOfferCategory(offer) {
+    function renderPublicAccessories(offer) {
+      const accessories = Array.isArray(offer.accessories) ? offer.accessories : [];
+      const lines = accessories.slice(0, 8).map(function (item) {
+        const name = typeof item?.name === "string" ? item.name.trim() : "";
+        const amount = Number(item?.quantity);
+        if (!name || !Number.isInteger(amount) || amount < 1 || amount > 99) return "";
+        const condition = typeof item?.handoverCondition === "string"
+          ? item.handoverCondition.trim() : "";
+        return `<li>${escapeHtml(amount + "× " + name)}${condition ? " — " + escapeHtml(condition) : ""}</li>`;
+      }).filter(Boolean);
+      if (!lines.length) return "";
+      return `<div class="section"><h2>${escapeHtml(detailTranslate("detail.includedTitle"))}</h2><ul>${lines.join("")}</ul></div>`;
+    }
+
+    function getOfferCategory(offer) {
       return offer.category || offer.kategorie || detailTranslate("detail.category.other");
     }
 
@@ -910,6 +925,7 @@ const hasGps = offerHasGpsLocation(offer);
               ${minimumDays > 1 ? `<p class="min-rental-notice">${escapeHtml(detailTranslate("detail.minRentalDays", { days: minimumDays }))}</p>` : ""}
 
               <div class="info-grid">
+                ${renderPublicAccessories(offer)}
                 <div class="section">
                   <h2>${detailTranslate("detail.termsTitle")}</h2>
 
