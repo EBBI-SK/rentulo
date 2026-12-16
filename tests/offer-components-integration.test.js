@@ -99,3 +99,45 @@ test('TEST SQL only expands existing offers table and respects its RLS', () => {
   assert.ok(sql.includes('ADD COLUMN IF NOT EXISTS accessories jsonb'));
   assert.ok(!/disable row level security|grant all|create policy|drop table/i.test(sql));
 });
+
+
+test('public offer detail displays only saved included components and escapes user input', () => {
+  const vm = require('node:vm');
+  const source = read('js/detail-page.js');
+  assert.ok(source.includes('accessories: Array.isArray(row.accessories) ? row.accessories : []'));
+  assert.ok(source.includes('${renderPublicAccessories(offer)}'));
+  const start = source.indexOf('    function renderPublicAccessories(offer) {');
+  const end = source.indexOf('    function getOfferCategory(offer) {', start);
+  assert.ok(start !== -1 && end > start);
+  const escapeHtml = value => String(value).replace(/[&<>"']/g,
+    ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+  const render = vm.runInNewContext(source.slice(start, end) + ';renderPublicAccessories;', {
+    escapeHtml,
+    detailTranslate(key) { return key === 'detail.includedTitle' ? 'Co je součástí půjčení' : key; }
+  });
+  const html = render({ accessories: [
+    { name: 'Baterie', quantity: '1', handoverCondition: 'Funkční, bez poškození' },
+    { name: '<img src=x onerror=alert(1)>', quantity: 2, handoverCondition: '<script>bad</script>' }
+  ] });
+  assert.match(html, /Co je součástí půjčení/);
+  assert.match(html, /1× Baterie/);
+  assert.match(html, /Funkční, bez poškození/);
+  assert.match(html, /2× &lt;img/);
+  assert.match(html, /&lt;script&gt;bad&lt;\/script&gt;/);
+  assert.ok(!html.includes('<img src=x'));
+  assert.ok(!html.includes('<script>bad</script>'));
+  assert.equal(render({ accessories: [] }), '');
+  assert.equal(render({ accessories: [{name:'',quantity:1}] }), '');
+});
+
+test('public offers SQL appends only component fields and keeps protected metadata hidden', () => {
+  const sql = read('docs/TEST-public-offer-accessories.sql');
+  assert.match(sql, /CREATE OR REPLACE VIEW public\.public_offers/);
+  assert.match(sql, /security_invoker = false, security_barrier = true/);
+  assert.match(sql, /WHERE o\.status = 'active'/);
+  assert.match(sql, /'name', component\.value->>'name'/);
+  assert.match(sql, /'quantity', component\.value->>'quantity'/);
+  assert.match(sql, /'handoverCondition', component\.value->>'handoverCondition'/);
+  assert.ok(!sql.includes("'serial_number',"));
+  assert.doesNotMatch(sql, /DROP VIEW|DROP TABLE|GRANT ALL|DISABLE ROW LEVEL SECURITY/);
+});
