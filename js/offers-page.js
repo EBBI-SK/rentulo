@@ -521,6 +521,8 @@
         name: row.name || "",
         category: row.category || "",
         description: row.description || "",
+        serialNumber: row.serial_number || "",
+        accessories: Array.isArray(row.accessories) ? row.accessories : [],
         city: row.city || row.pickup_city || "-",
         postalCode: row.postal_code || "",
         price: Number(row.price_per_day || 0),
@@ -567,6 +569,13 @@
         renterPhone: row.renter_phone || "",
 
         ownerName: row.owner_name || "",
+        ownerEmail: row.owner_email || "",
+        ownerPhone: row.owner_phone || "",
+        pickupFullAddress: row.pickup_full_address || "",
+        pickupStreet: row.pickup_street || "",
+        pickupCity: row.pickup_city || row.city || "",
+        pickupPostalCode: row.pickup_postal_code || "",
+        pickupNote: row.pickup_note || "",
 
         status: normalizeReservationStatus(
   row.status || RESERVATION_STATUS_PENDING
@@ -2038,6 +2047,7 @@ return `<p class="request-note success">${offersTranslate("offers.note.pickedUp"
 
       if (RentuloHandoverProtocol.canPrint(reservation, ownerCurrentUser?.id)) {
         actions.push(`<button class="small-button light" type="button" data-offers-action="print-handover-protocol" data-reservation-id="${escapeHtml(reservationId)}">${escapeHtml(RentuloHandoverProtocol.label(window.getRentuloLanguage(), reservation.status))}</button>`);
+        actions.push(`<button class="small-button light" type="button" data-offers-action="print-rental-contract" data-reservation-id="${escapeHtml(reservationId)}">${escapeHtml(RentuloHandoverProtocol.contractLabel(window.getRentuloLanguage()))}</button>`);
       }
 
       const extension = activeOwnerExtension(reservation);
@@ -2540,7 +2550,15 @@ return [
             const reservation = ownerReservations.find(item => String(item.id) === String(reservationId));
             if (RentuloHandoverProtocol.canPrint(reservation, ownerCurrentUser?.id)) {
               const offer = ownerOffers.find(item => item.id === reservation.offerId);
-              RentuloHandoverProtocol.open({ ...reservation, offerNumber: reservation.offerNumber || offer?.offerNumber }, ownerCurrentUser.id, window.getRentuloLanguage());
+              RentuloHandoverProtocol.open({ ...reservation, offerNumber: reservation.offerNumber || offer?.offerNumber, offerName: reservation.offerName || offer?.name, serialNumber: offer?.serialNumber || "", accessories: offer?.accessories || [] }, ownerCurrentUser.id, window.getRentuloLanguage());
+            }
+            break;
+          }
+          case "print-rental-contract": {
+            const reservation = ownerReservations.find(item => String(item.id) === String(reservationId));
+            if (RentuloHandoverProtocol.canPrint(reservation, ownerCurrentUser?.id)) {
+              const offer = ownerOffers.find(item => item.id === reservation.offerId);
+              RentuloHandoverProtocol.openContract({ ...reservation, offerNumber: reservation.offerNumber || offer?.offerNumber, offerName: reservation.offerName || offer?.name, serialNumber: offer?.serialNumber || "", accessories: offer?.accessories || [] }, ownerCurrentUser.id, window.getRentuloLanguage());
             }
             break;
           }
