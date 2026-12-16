@@ -88,6 +88,9 @@ function harness(page, responses = {}) {
     },
     console: { log() {}, warn() {}, error() {} },
     URLSearchParams, Date, Promise,
+    RentuloOfferAccessories: {
+      mount() { return { set() {}, read() { return { ok: true, items: [] }; } }; }
+    },
     location: { search: "?id=offer-1", pathname: "/" + page, href: "http://example.test/" + page },
     getRentuloLanguage() { return "cs"; },
     rentuloAuthGuard: { async requireUser() { return USER; } },

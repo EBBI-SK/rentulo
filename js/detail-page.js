@@ -916,6 +916,9 @@ const hasGps = offerHasGpsLocation(offer);
                   <p>
                     ${detailTranslate("detail.termsText")}
                   </p>
+                  <p class="detail-document-signing-notice">
+                    ${escapeHtml(detailTranslate("detail.printableDocumentsNote"))}
+                  </p>
                 </div>
 
                 <div class="section">
