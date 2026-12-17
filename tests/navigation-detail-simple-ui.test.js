@@ -178,6 +178,12 @@ async function renderOfferFor(user) {
     "function renderUnavailableSidebar(price, messageTitle, messageText)",
     context
   );
+  context.renderPublicAccessories = extractFunction(
+    detail,
+    "function renderPublicAccessories(offer)",
+    "function getOfferCategory(offer)",
+    context
+  );
   const render = extractFunction(
     detail,
     "async function renderDetail(offer)",

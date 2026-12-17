@@ -84,6 +84,7 @@ test("create validation blocks vehicles before any attempted upload", () => {
     return typeof value === "string" ? value : "";
   };
   const context = vm.createContext({
+    offerAccessoriesEditor: { read() { return { ok: true, items: [] }; } },
     window: { rentuloOfferPolicy: policy() },
     document: { getElementById(id) { return inputs[id] || null; } },
     getInputValue: get,

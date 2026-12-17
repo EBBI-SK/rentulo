@@ -219,6 +219,17 @@
             ></textarea>
           </div>
 
+          <section class="rentulo-accessories-section" aria-labelledby="editAccessoriesTitle">
+            <h2 id="editAccessoriesTitle" data-i18n="offer.accessoriesTitle">Příslušenství a komponenty</h2>
+            <p data-i18n="offer.accessoriesHint">Nepovinné. Vyplněné údaje se automaticky přenesou do předávacího protokolu.</p>
+            <label class="rentulo-serial-field" for="editSerialNumber">
+              <span data-i18n="offer.serialNumber">Výrobní číslo / označení věci (nepovinné)</span>
+              <input id="editSerialNumber" type="text" maxlength="120" autocomplete="off" />
+            </label>
+            <div class="rentulo-accessories-list" id="editAccessoriesList"></div>
+            <button type="button" class="rentulo-accessories-add" id="editAddAccessory" data-i18n="offer.addAccessory">Přidat součást</button>
+          </section>
+
           <section class="pickup-options">
             <div class="pickup-options-header">
               <strong data-i18n="offer.pickupTitle">Místo vyzvednutí</strong>
@@ -297,6 +308,7 @@
   <script src="js/navigation.js"></script>
   <script src="js/auth-guard.js"></script>
   <script src="js/offer-policy.js"></script>
+<script src="js/offer-accessories.js"></script>
 <script src="js/edit-offer.js"></script>
 </body>
 </html>

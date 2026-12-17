@@ -4,6 +4,7 @@ let editOfferPhotoSelectionToken = 0;
 let editOfferPhotoState = "none";
 let editOfferSelectedPhotoFileName = "";
 let editCurrentOffer = null;
+let editAccessoriesEditor = null;
 let editHasBlockingReservation = false;
 let editSaveInProgress = false;
 let editFormLoadState = "loading";
@@ -662,6 +663,11 @@ function fillEditForm(offer) {
   priceInput.value = editValueOrEmpty(offer.price_per_day);
   minDaysInput.value = String(offer.min_rental_days || 1);
   descriptionInput.value = offer.description || "";
+  document.getElementById("editSerialNumber").value = offer.serial_number || "";
+  if (!editAccessoriesEditor) {
+    editAccessoriesEditor = window.RentuloOfferAccessories.mount("editAccessoriesList", "editAddAccessory");
+  }
+  editAccessoriesEditor?.set(offer.accessories || []);
 
   pickupUseCustom.checked = usesCustomPickup;
   pickupCustomFields.classList.toggle("is-visible", pickupUseCustom.checked);
@@ -1015,6 +1021,12 @@ function setupEditOfferSave() {
       }
     }
 
+    const accessoriesResult = editAccessoriesEditor && editAccessoriesEditor.read();
+    if (!accessoriesResult || !accessoriesResult.ok) {
+      editShowTranslatedMessage("offer.accessoriesInvalid", accessoriesResult?.message || "Příslušenství se nepodařilo načíst.");
+      return;
+    }
+
     const transportAttestation = document.getElementById("editTransportConfirmation");
     if (!window.rentuloOfferPolicy || typeof window.rentuloOfferPolicy.isTransportOffer !== "function") {
       editShowTranslatedMessage("offer.transportNotAllowed", "Kontrola pravidel nabídky není dostupná.");
@@ -1072,6 +1084,8 @@ function setupEditOfferSave() {
         city: pickupAddress.city,
         postal_code: pickupAddress.postalCode,
         description: descriptionInput.value.trim(),
+        serial_number: document.getElementById("editSerialNumber").value.trim(),
+        accessories: accessoriesResult.items,
         min_rental_days: minDaysValue,
         photo_url: uploadedPhoto.url,
         pickup_mode: pickupAddress.mode,
