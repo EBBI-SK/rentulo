@@ -457,6 +457,8 @@ preview.innerHTML = `<img src="${dataUrl}" alt="${offerTranslate("offer.photoAlt
       };
     }
 
+    let offerAccessoriesEditor = null;
+
     function validateOfferForm() {
       clearOfferFormErrors();
       hideOfferFormMessage();
@@ -539,6 +541,12 @@ preview.innerHTML = `<img src="${dataUrl}" alt="${offerTranslate("offer.photoAlt
           showOfferTranslatedFormMessage("address.invalidPostalCode", "Zadejte české PSČ ve formátu 110 00 (5 číslic).", "error");
           return false;
         }
+      }
+
+      const accessoriesResult = offerAccessoriesEditor && offerAccessoriesEditor.read();
+      if (!accessoriesResult || !accessoriesResult.ok) {
+        showOfferFormMessage(accessoriesResult?.message || "Příslušenství se nepodařilo načíst.", "error");
+        return false;
       }
 
       const transportAttestation = document.getElementById("offerTransportConfirmation");
@@ -702,6 +710,8 @@ preview.innerHTML = `<img src="${dataUrl}" alt="${offerTranslate("offer.photoAlt
         name: getInputValue("toolName"),
         category: getInputValue("toolCategory"),
         description: getInputValue("toolDescription"),
+        serial_number: getInputValue("toolSerialNumber"),
+        accessories: offerAccessoriesEditor.read().items,
         city: pickupAddress.city,
         postal_code: pickupAddress.postalCode,
         price_per_day: parseMoneyValue(getInputValue("toolPrice")),
@@ -923,6 +933,7 @@ preview.innerHTML = `<img src="${dataUrl}" alt="${offerTranslate("offer.photoAlt
     }
 
     function setupOfferForm() {
+      if (!offerAccessoriesEditor) offerAccessoriesEditor = window.RentuloOfferAccessories.mount("toolAccessoriesList", "toolAddAccessory");
       const offerForm = document.getElementById("offerForm");
       const saveDraftButton = document.getElementById("saveDraftButton");
       setupRentuloCzechPostalCodeBlur(document.getElementById("pickupPostalCode"));

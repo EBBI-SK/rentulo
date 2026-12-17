@@ -986,3 +986,66 @@ body .rentulo-terms-dialog .rentulo-terms-error { margin: 12px 0 0; color: var(-
   body .rentulo-terms-actions { flex-direction: column; }
   body .rentulo-terms-actions button { width: 100%; }
 }
+
+/* Optional offer accessories: used by both create and edit forms. */
+.rentulo-accessories-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px 0;
+  border-top: 1px solid var(--rentulo-line, #e5e9e5);
+  border-bottom: 1px solid var(--rentulo-line, #e5e9e5);
+}
+.rentulo-accessories-section h2 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--rentulo-green-dark, #0e5037);
+}
+.rentulo-accessories-section p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--rentulo-muted, #64706b);
+  line-height: 1.45;
+}
+.rentulo-accessories-section .rentulo-serial-field { display: grid; gap: 6px; }
+.rentulo-accessories-section label { font-weight: 700; font-size: 13px; }
+.rentulo-accessories-section input {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 5px;
+  padding: 8px 11px;
+  border: 1px solid var(--rentulo-line, #d5dde1);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--rentulo-ink, #102019);
+}
+.rentulo-accessories-list { display: grid; gap: 10px; }
+.rentulo-accessories-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(80px, .6fr) minmax(0, 1.5fr) auto;
+  align-items: end;
+  gap: 10px;
+  min-width: 0;
+}
+.rentulo-accessories-remove, .rentulo-accessories-add {
+  min-height: 40px;
+  border: 1px solid var(--rentulo-line, #d5dde1);
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: #f7faf8;
+  color: var(--rentulo-green-dark, #0e5037);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 750;
+}
+.rentulo-accessories-add { justify-self: start; }
+.rentulo-accessories-add:disabled { opacity: .5; cursor: default; }
+@media (max-width: 700px) {
+  .rentulo-accessories-row { grid-template-columns: minmax(0, 1fr) 92px; }
+  .rentulo-accessories-row label:nth-child(3) { grid-column: 1 / -1; }
+  .rentulo-accessories-remove { grid-column: 1 / -1; justify-self: start; }
+}
+@media (min-width: 901px) {
+  .edit-card-body > .rentulo-accessories-section { grid-column: 1 / -1; }
+}
