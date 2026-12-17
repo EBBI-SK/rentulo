@@ -141,3 +141,20 @@ test('public offers SQL appends only component fields and keeps protected metada
   assert.ok(!sql.includes("'serial_number',"));
   assert.doesNotMatch(sql, /DROP VIEW|DROP TABLE|GRANT ALL|DISABLE ROW LEVEL SECURITY/);
 });
+
+test('paperwork includes complete name or writable space, without printing PIN', () => {
+  const fullName = {...fixture, ownerName:'Jan Novák', renterName:'Eva Nováková'};
+  for (const html of [build(fullName, 'cs'), contractBuild(fullName)]) {
+    assert.ok(html.includes('Eva Nováková'));
+  }
+  const nickname = {...fixture, renterName:'ebbi'};
+  for (const html of [build(nickname, 'cs'), contractBuild(nickname)]) {
+    assert.ok(!html.includes('>ebbi<'));
+    assert.ok(html.includes('__________________________________'));
+    assert.ok(html.includes('R-000005'));
+  }
+  const withPin = {...fixture, pickupPin:'302313', pin:'302313'};
+  for (const html of [build(withPin,'cs'), contractBuild(withPin)]) {
+    assert.ok(!html.includes('302313'));
+  }
+});
