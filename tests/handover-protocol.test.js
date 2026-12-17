@@ -1,7 +1,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {canPrint,build,label} = require('../js/handover-protocol.js');
-const r={ownerId:'owner',status:'paid',contactVisibleAfterPayment:true,reservationNumber:'R-000001',offerNumber:'N-000002',offerName:'Vrtačka <script>alert(1)</script>',ownerName:'Jan',renterName:'Petr',startDate:'2026-12-14',endDate:'2026-12-17',pickupTime:'10:30:00',feePayer:'renter',ownerPayout:600,platformFeeAmount:70,totalPrice:670};
+const r={ownerId:'owner',status:'paid',contactVisibleAfterPayment:true,reservationNumber:'R-000001',offerNumber:'N-000002',offerName:'Vrtačka <script>alert(1)</script>',ownerName:'Jan',renterName:'Petr Novák',startDate:'2026-12-14',endDate:'2026-12-17',pickupTime:'10:30:00',feePayer:'renter',ownerPayout:600,platformFeeAmount:70,totalPrice:670};
 test('only the booking owner can print after verified payment and before return',()=>{
   assert.equal(canPrint(r,'owner'),true);
   assert.equal(canPrint({...r,status:'picked_up'},'owner'),true);
